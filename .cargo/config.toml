@@ -1,3 +1,7 @@
 [registries.oxidt]
 index = "sparse+https://ci.oxidt.com/cargo/hauju/index/"
 credential-provider = "cargo:token"
+
+[registries.tohau]
+index = "sparse+https://ci.oxidt.com/cargo/tohau/index/"
+credential-provider = "cargo:token"
