@@ -1,6 +1,6 @@
 //! Compose read-only views over one result selected by the host.
 mod compact;
-pub use compact::LiveLayout;
+pub use compact::{LiveLayout, prompt};
 
 use crate::view::{Show, View, project};
 use serde::{Deserialize, Serialize};
@@ -45,9 +45,10 @@ impl Composition {
 }
 
 const MAX_NODES: usize = 32;
+const MAX_DEPTH: usize = 6;
 
 fn count_node(depth: usize, remaining: &mut usize) -> Result<(), &'static str> {
-    if depth > 6 {
+    if depth > MAX_DEPTH {
         return Err("Layouts allow at most six levels");
     }
     if *remaining == 0 {

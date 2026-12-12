@@ -1,9 +1,22 @@
 //! Compact layout syntax. Strings and comparison indices use JSON escaping and types.
-use super::{Composition, MAX_NODES, Node, count_node};
+use super::{Composition, MAX_DEPTH, MAX_NODES, Node, count_node};
 use crate::view::{MAX_COLUMNS, Show};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use std::str::FromStr;
+
+/// Instructions for a model producing one compact layout. Supply as the
+/// layout field description once the model has a result to reference.
+pub fn prompt() -> String {
+    format!(
+        r#"Write one layout without Markdown. Name existing fields (a/b or "item name"). No data literals, inputs or actions.
+Use JSON strings for titles and optional from pointers (default root). Separate children with spaces.
+Max {MAX_NODES} nodes, {MAX_DEPTH} levels, 1-{MAX_COLUMNS} fields per view. Figures uses the first row. Bar and Line take label then number. Compare takes name then attributes for 2-4 rows. Optional pick uses zero-based indices.
+Examples (one per line):
+Card("Sales") {{ Row {{ Figures("Total", total) Line("Orders", day, count) from "/days" }} }}
+Stack {{ Grid {{ Bar("Orders", day, count) from "/days" Table("Daily", day, count) from "/days" }} Compare("Plans", name, price) from "/plans" pick [0,2] }}"#
+    )
+}
 
 impl FromStr for Node<Show> {
     type Err = String;

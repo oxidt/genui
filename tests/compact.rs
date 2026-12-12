@@ -2,6 +2,25 @@ use oxidt_genui::{composition::Node, view::Show};
 use serde_json::json;
 
 #[test]
+fn model_examples_parse_and_bind_to_the_result() {
+    let source = json!({
+        "total": 7,
+        "days": [{"day":"Mon","count":3},{"day":"Tue","count":4}],
+        "plans": [{"name":"Basic","price":0},{"name":"Pro","price":5},{"name":"Team","price":9}]
+    });
+    let guide = oxidt_genui::prompt();
+    let (_, examples) = guide.split_once("Examples (one per line):\n").unwrap();
+    let counts: Vec<_> = examples
+        .lines()
+        .map(|line| {
+            let layout: Node<Show> = line.parse().unwrap();
+            layout.bind(&source).unwrap().root().view_count()
+        })
+        .collect();
+    assert_eq!(counts, [2, 3]);
+}
+
+#[test]
 fn compact_and_json_build_the_same_tree_and_bind_the_same_cells() {
     let compact: Node<Show> = r#"
         Card("München \"Q1\"") {

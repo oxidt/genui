@@ -87,20 +87,22 @@ let report = live.finish().unwrap();
 
 ### Instructions for a model
 
-Return one layout without Markdown or commentary. Use only these components.
+Use `oxidt_genui::prompt()` as the description of your tool's `layout`
+string field once the model has a result to display. It includes the rules
+and two examples tested against the parser and binder. Keep the source
+selection in the host.
 
-- Group children inside `Card("Title") { ... }`, `Row { ... }`, `Stack { ... }`
-  or `Grid { ... }`. Separate children with whitespace. Use at most six levels
-  and 32 nodes including the root.
-- A view is `Table("Title", field, other_field)`, `Figures("Title", field)`,
-  `Bar("Title", label, number)`, `Line("Title", label, number)` or
-  `Compare("Title", name, field)`. Use one to six fields. Charts require
-  exactly two. Comparisons need at least two.
-- Name existing fields. Use `price/total` for nested fields or `"item name"`
-  for a key with spaces. Double quotes use JSON escapes.
-- Append `from "/items"` to select a JSON pointer. Omit it for the root.
-  For comparisons, optionally append `pick [0, 2]` to select two to four
-  rows by zero-based index. Never include data values or actions.
+```rust
+use oxidt_genui::{composition::Node, view::Show};
+
+let instructions = oxidt_genui::prompt();
+// After the model returns the layout string, parse it and bind to the result.
+let layout: Node<Show> = reply.parse()?;
+let report = layout.bind(&data)?;
+```
+
+On failure, return the parser's line and column or the binding error to the
+model so it can correct the layout on its next call.
 
 ## Composing views
 
