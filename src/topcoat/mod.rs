@@ -5,11 +5,47 @@ mod icons;
 mod list;
 pub use list::block_card;
 
+use crate::live::Progress;
 use crate::view::{View as Shown, number};
 use ::topcoat::{
     context::Cx,
     view::{Child, Unescaped, view},
 };
+
+/// Render a job or row count. The host supplies the localized description.
+pub fn progress_card(cx: &Cx, title: String, detail: String, progress: Progress) -> Child<'_> {
+    Child::new(view! {
+        <section
+            class="max-w-xl rounded-xl border border-base-300 bg-base-100 p-4 text-sm"
+        >
+            <div class="flex items-center justify-between gap-3 font-medium">
+                <h3>(&title)</h3>
+                <span class="tabular-nums">
+                    (progress.percent())
+                    "%"
+                </span>
+            </div>
+            <progress
+                class=(if progress.complete() {
+                    "progress progress-success my-3 block"
+                } else {
+                    "progress my-3 block"
+                })
+                aria-label=(&title)
+                value=(progress.done())
+                max=(progress.total())
+            ></progress>
+            <div
+                class="flex items-center justify-between gap-3 text-xs text-base-content/70"
+            >
+                <p role="status">(&detail)</p>
+                <span class="shrink-0 tabular-nums">
+                    (format!("{} / {}", progress.done(), progress.total()))
+                </span>
+            </div>
+        </section>
+    })
+}
 
 fn bar_width(value: f64, most: f64) -> String {
     let fraction = if most > 0.0 { value.abs() / most } else { 0.0 };

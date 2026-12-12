@@ -57,8 +57,7 @@ pub(crate) fn number(text: &str) -> Option<f64> {
     text.parse::<f64>().ok().filter(|n| n.is_finite())
 }
 
-/// Build the view `show` asks for from the JSON text `source`.
-pub fn view(show: &Show, source: &str) -> Result<View, &'static str> {
+pub(crate) fn empty_view(show: &Show) -> Result<View, &'static str> {
     let kind = match show.kind.as_str() {
         "table" => "table",
         "figures" => "figures",
@@ -77,6 +76,37 @@ pub fn view(show: &Show, source: &str) -> Result<View, &'static str> {
     if kind == "compare" && show.columns.len() < 2 {
         return Err("A comparison takes the option's name, then what to compare");
     }
+    let title: String = show.title.split_whitespace().collect::<Vec<_>>().join(" ");
+    Ok(View {
+        kind: kind.into(),
+        title: title.chars().take(80).collect(),
+        columns: show.columns.iter().map(|column| heading(column)).collect(),
+        rows: vec![],
+        more: 0,
+        icons: vec![],
+    })
+}
+
+pub(crate) fn project_row(show: &Show, item: &Value) -> Result<Vec<String>, &'static str> {
+    let mut cells = Vec::new();
+    for column in &show.columns {
+        let value = item
+            .pointer(&format!("/{column}"))
+            .ok_or("A column names a field the rows do not have")?;
+        cells.push(text(value).ok_or(
+            "A column holds a group of fields: name one inside it, such as \"price/total\"",
+        )?);
+    }
+    if matches!(show.kind.as_str(), "line" | "bar") && number(&cells[1]).is_none() {
+        return Err("The second column of a chart must hold numbers");
+    }
+    Ok(cells)
+}
+
+/// Build the view `show` asks for from the JSON text `source`.
+pub fn view(show: &Show, source: &str) -> Result<View, &'static str> {
+    let mut result = empty_view(show)?;
+    let kind = show.kind.as_str();
     let document: Value = serde_json::from_str(source).map_err(|_| "The result is not JSON")?;
     let found = document
         .pointer(&show.rows)
@@ -104,44 +134,25 @@ pub fn view(show: &Show, source: &str) -> Result<View, &'static str> {
         );
     }
     let keep = if kind == "figures" { 1 } else { MAX_ROWS };
-    let more = items.len().saturating_sub(keep);
-    let mut rows = Vec::new();
-    let mut icons = Vec::new();
+    if kind != "figures" {
+        result.more = items.len().saturating_sub(keep);
+    }
     for item in items.into_iter().take(keep) {
-        let mut cells = Vec::new();
-        for column in &show.columns {
-            let value = item
-                .pointer(&format!("/{column}"))
-                .ok_or("A column names a field the rows do not have")?;
-            cells.push(text(value).ok_or(
-                "A column holds a group of fields: name one inside it, such as \"price/total\"",
-            )?);
-        }
+        let cells = project_row(show, item)?;
         if kind == "figures" {
-            icons = show
+            result.icons = show
                 .columns
                 .iter()
                 .zip(&cells)
                 .map(|(column, cell)| icon(column, item, cell).to_owned())
                 .collect();
         }
-        if chart && number(&cells[1]).is_none() {
-            return Err("The second column of a chart must hold numbers");
-        }
-        rows.push(cells);
+        result.rows.push(cells);
     }
-    if rows.is_empty() {
+    if result.rows.is_empty() {
         return Err("There are no rows to show");
     }
-    let title: String = show.title.split_whitespace().collect::<Vec<_>>().join(" ");
-    Ok(View {
-        kind: kind.into(),
-        title: title.chars().take(80).collect(),
-        columns: show.columns.iter().map(|column| heading(column)).collect(),
-        rows,
-        more: if kind == "figures" { 0 } else { more },
-        icons,
-    })
+    Ok(result)
 }
 
 /// The icon for a key figure, by its field's name; a weather condition by

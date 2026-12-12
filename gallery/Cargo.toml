@@ -8,11 +8,12 @@ publish = false
 
 [dependencies]
 axum = "0.8"
+futures-util = { version = "0.3", default-features = false }
 oxidt-genui = { path = "..", features = ["topcoat"] }
 oxidt-ui = { git = "https://github.com/oxidt/oxidt-ui", tag = "v0.3.0" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tokio = { version = "1", features = ["macros", "rt"] }
+tokio = { version = "1", features = ["macros", "rt", "time"] }
 topcoat = { version = "=0.12.1", default-features = false, features = ["view"] }
 
 [build-dependencies]

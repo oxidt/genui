@@ -1,6 +1,8 @@
 const $ = id => document.getElementById(id);
 const editor = $('editor');
 const card = $('card');
+const streamButton = $('stream');
+let activeStream;
 const tabs = document.querySelectorAll('[data-card]');
 const drafts = {};
 let examples, current, timer, copyTimer, revision = 0;
@@ -35,6 +37,11 @@ editor.onscroll = () => {
 };
 
 function update(delay = 0) {
+  activeStream?.abort();
+  activeStream = null;
+  streamButton.hidden = true;
+  streamButton.classList.remove('running');
+  $('run-state').textContent = '';
   highlight();
   const id = ++revision;
   clearTimeout(timer);
@@ -51,6 +58,13 @@ function update(delay = 0) {
       if (!response.ok) throw new Error(text);
       card.innerHTML = text;
       card.inert = false;
+      const {progress, view} = JSON.parse(editor.value);
+      if (progress || ['line', 'bar', 'table'].includes(view?.show?.kind)) {
+        streamButton.hidden = false;
+        streamButton.querySelector('span').textContent = progress ? 'Start' : 'Stream';
+        status(progress ? 'Each step advances the progress bar.' : 'The stream adds one row at a time.');
+        return;
+      }
       for (const range of card.querySelectorAll('input[type="range"]')) {
         const output = range.closest('[data-genui-field]').querySelector('output');
         output.hidden = false;
@@ -67,6 +81,58 @@ function update(delay = 0) {
     }
   }, delay);
 }
+
+// A response chunk can contain part of a line or several complete frames.
+async function* frames(response) {
+  let pending = '';
+  for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
+    const lines = (pending + chunk).split('\n');
+    pending = lines.pop();
+    for (const line of lines) yield JSON.parse(line);
+  }
+}
+
+streamButton.onclick = async () => {
+  if (activeStream) {
+    activeStream.abort();
+    return;
+  }
+  const controller = activeStream = new AbortController();
+  const label = streamButton.querySelector('span');
+  const state = $('run-state');
+  label.textContent = 'Stop';
+  streamButton.classList.add('running');
+  state.textContent = 'Starting…';
+  let count = '';
+  try {
+    const response = await fetch('/stream', {
+      method: 'POST', body: editor.value, signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(await response.text());
+    for await (const frame of frames(response)) {
+      if (activeStream !== controller || controller.signal.aborted) return;
+      if (frame.error) throw new Error(frame.error);
+      card.innerHTML = frame.html;
+      const {done, total} = frame.progress;
+      count = card.querySelector('progress') ? '' : ' · ' + done + ' / ' + total;
+      if (done === total) {
+        state.textContent = 'Complete' + count;
+        return;
+      }
+      state.textContent = 'Streaming' + count;
+    }
+    throw new Error('Stream ended early. Replay to retry.');
+  } catch (error) {
+    if (activeStream === controller) state.textContent = error.message;
+  } finally {
+    if (activeStream === controller) {
+      if (controller.signal.aborted) state.textContent = 'Stopped' + count;
+      activeStream = null;
+      streamButton.classList.remove('running');
+      label.textContent = 'Replay';
+    }
+  }
+};
 
 function select(name) {
   current = name;

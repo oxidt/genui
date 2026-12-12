@@ -26,12 +26,15 @@ h1 {
 }
 h1 span { color: var(--color-accent); }
 .intro { color: var(--muted); font-size: 15px; }
-nav { flex-wrap: wrap; gap: 7px; margin: 27px 0 18px; }
+nav { flex-wrap: wrap; gap: 6px; margin: 27px 0 18px; }
 nav button, .tool {
   font-size: 13px; font-weight: 500; gap: 8px; justify-content: center;
   cursor: pointer; border-radius: 8px; height: 34px; padding: 0 9px;
 }
-nav button { padding: 0 10px; height: 38px; border: 1px solid var(--rule); }
+nav button { padding: 0 8px; gap: 6px; height: 38px; border: 1px solid var(--rule); }
+@media (901px <= width < 1320px) {
+  nav { display: grid; grid-template-columns: repeat(6, 1fr); }
+}
 .tool:hover, nav button[aria-pressed=false]:hover { background: var(--wash); color: var(--ink); }
 nav [aria-pressed=true] { color: var(--paper); background: var(--ink); border-color: var(--ink); }
 .workspace {
@@ -50,6 +53,14 @@ h2 i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-succ
 .sizes .tool { height: 28px; border-radius: 6px; color: var(--muted); }
 .sizes [aria-pressed=true] { color: var(--ink); background: var(--paper); box-shadow: 0 1px 4px #0002; }
 #copy { border: 1px solid var(--rule); }
+#stream { background: var(--ink); color: var(--paper); margin-right: 6px; min-width: 90px; }
+#stream[hidden], #stream.running svg:first-child, #stream:not(.running) svg:last-of-type { display: none; }
+#stream svg { fill: currentColor; width: 14px; height: 14px; }
+#run-state:not(:empty) {
+  display: block; width: fit-content; margin: 12px auto 0; padding: 5px 12px;
+  background: var(--paper); border: 1px solid var(--rule); border-radius: 20px;
+  color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums;
+}
 .canvas {
   flex: 1; display: grid; place-items: center; padding: 26px;
   background: radial-gradient(var(--rule) .85px, transparent 1px) center / 16px 16px var(--wash);

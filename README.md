@@ -69,6 +69,31 @@ The host can ask for dates, multiple choices and whole numbers in one
 For a live slider readout, the gallery updates the hidden `output` in the
 same `[data-genui-field]` on input. Native controls submit without JavaScript.
 
+## Live cards
+
+Use `live::Progress::new(done, total)` for a job with a known positive total.
+Pass it to `topcoat::progress_card(cx, title, detail, progress)` after each step.
+
+For a table, bar chart or line chart, create a `live::LiveView` for the run.
+Supply one to fifty source objects in order, leaving `Show.rows` and `Show.pick`
+empty. Each accepted row advances the count. Invalid rows leave the previous
+snapshot intact. The host chooses how to deliver each update.
+
+```rust
+use oxidt_genui::{live::LiveView, view::Show};
+use serde_json::json;
+
+let show: Show = serde_json::from_value(json!({
+    "kind": "line", "title": "Orders", "columns": ["day", "count"]
+})).unwrap();
+let mut chart = LiveView::new(show, 2).unwrap();
+chart.push(&json!({"day": "Mon", "count": 12})).unwrap();
+assert_eq!(chart.progress().percent(), 50);
+chart.push(&json!({"day": "Tue", "count": 18})).unwrap();
+assert!(chart.progress().complete());
+assert_eq!(chart.view().rows.len(), 2);
+```
+
 ## Installation
 
 With your Oxidt registry configured in Cargo, add this under `[dependencies]`.
@@ -87,6 +112,11 @@ workspace so applications only pull in the library.
 Edit the JSON to render a card locally. For charts, figures, tables and
 comparisons, `view.show` selects fields from `view.data`. Switch examples
 to compare drafts or reset the selected one. Reloading clears all edits.
+
+Choose **Progress → Start** or **Stream** on a table, bar chart or line chart.
+The local server replays the editor data over one newline-delimited JSON
+response. **Stop** keeps the last snapshot. **Replay** starts a fresh run.
+Editing the input or switching examples cancels the previous run.
 
 Decision replies and connection links are simulations. The gallery sends
 nothing to chat, opens no account forms and stores no credentials.

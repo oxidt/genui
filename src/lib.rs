@@ -2,6 +2,7 @@
 pub mod blocks;
 mod decision;
 pub mod form;
+pub mod live;
 pub use decision::Decision;
 #[cfg(feature = "topcoat")]
 pub mod topcoat;

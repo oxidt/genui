@@ -1,4 +1,17 @@
 {
+  "progress": {
+    "progress": {
+      "title": "Weekly report",
+      "steps": [
+        "Collected activity from three projects",
+        "Grouped events by day",
+        "Calculated weekly totals",
+        "Compared the previous week",
+        "Generated the charts",
+        "Report ready"
+      ]
+    }
+  },
   "line": {
     "view": {
       "show": {

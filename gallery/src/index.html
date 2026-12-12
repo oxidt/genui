@@ -30,6 +30,7 @@
       <button data-card="bar"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8" /></svg>Bar chart</button>
       <button data-card="figures"><svg viewBox="0 0 24 24"><path d="M3 8h18M3 16h18M10 3 7 21M17 3l-3 18"/></svg>Key figures</button>
       <button data-card="table"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 10v10"/></svg>Table</button>
+      <button data-card="progress"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-9 9M4.2 7.5l.1-.1M7.5 4.2l.1-.1M12 7v5l3 2"/></svg>Progress</button>
       <button data-card="compare"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/></svg>Comparison</button>
       <button data-card="list"><svg viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.2M3 12h.2M3 19h.2"/></svg>List</button>
       <button data-card="decision"><svg viewBox="0 0 24 24"><path d="M3 6q0-3 3-3h12q3 0 3 3v9q0 3-3 3H9l-6 4Z M8 10l3 3 5-6"/></svg>Decision</button>
@@ -42,6 +43,11 @@
       <section class="pane">
         <div class="toolbar">
           <h2><i></i>Live preview</h2>
+          <button id="stream" class="tool" hidden>
+            <svg viewBox="0 0 24 24"><path d="M6 4v16l13-8Z"/></svg>
+            <svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/></svg>
+            <span>Stream</span>
+          </button>
           <div class="sizes" role="group" aria-label="Preview width">
             <button class="tool" id="wide" title="Full width" aria-label="Full width" aria-pressed="true">
               <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M9 21h6m-3 0v-3"/></svg>
@@ -54,6 +60,7 @@
         <div class="canvas">
           <div id="frame">
             <form id="card"></form>
+            <output id="run-state"></output>
             <output id="result"></output>
             <div id="submitted" hidden>
               <button id="again" class="tool">Try again</button>

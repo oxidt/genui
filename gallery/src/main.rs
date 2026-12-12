@@ -1,3 +1,5 @@
+mod stream;
+
 use axum::{
     Json, Router,
     http::StatusCode,
@@ -21,6 +23,7 @@ use topcoat::{context::Cx, view::ViewExt};
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum Example {
+    Progress(stream::Job),
     View { show: Show, data: Value },
     Block(Block),
     Decision { title: String, choices: Vec<String> },
@@ -31,6 +34,7 @@ enum Example {
 async fn render(input: &str) -> Result<String, String> {
     let cx = Cx::new();
     let card = match serde_json::from_str(input).map_err(|e| e.to_string())? {
+        Example::Progress(job) => job.card(&cx, job.initial()?),
         Example::View { show, data } => {
             let shown = view(&show, &data.to_string())?;
             view_card(&cx, shown, str::to_owned, str::to_owned)
@@ -79,6 +83,7 @@ async fn submit(Json(preview): Json<Preview>) -> Result<Json<Value>, (StatusCode
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
     let app = Router::new()
+        .route("/stream", post(stream::stream))
         .route("/submit", post(submit))
         .route("/", get(async || Html(include_str!("index.html"))))
         .route("/examples.json", get(async || EXAMPLES))
@@ -129,6 +134,7 @@ mod tests {
     async fn all_presets_render() {
         let examples: Value = serde_json::from_str(EXAMPLES).unwrap();
         for (name, marker) in [
+            ("progress", "<progress"),
             ("line", "<polyline"),
             ("bar", "width: 100.0%"),
             ("table", "<td>"),

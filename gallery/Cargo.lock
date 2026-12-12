@@ -531,6 +531,7 @@ name = "oxidt-genui-gallery"
 version = "0.0.0"
 dependencies = [
  "axum",
+ "futures-util",
  "oxidt-genui",
  "oxidt-ui",
  "serde",
