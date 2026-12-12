@@ -1,5 +1,6 @@
 //! Compose read-only views over one result selected by the host.
 mod compact;
+pub use compact::LiveLayout;
 
 use crate::view::{Show, View, project};
 use serde::Deserialize;
@@ -17,7 +18,20 @@ pub enum Node<T> {
     View(T),
 }
 
-/// A complete layout with every field resolved from the host's data.
+impl<T> Node<T> {
+    /// Count data views, excluding their layout containers.
+    pub fn view_count(&self) -> usize {
+        match self {
+            Self::View(_) => 1,
+            Self::Card { children, .. }
+            | Self::Row(children)
+            | Self::Stack(children)
+            | Self::Grid(children) => children.iter().map(Self::view_count).sum(),
+        }
+    }
+}
+
+/// A layout with every visible field resolved from the host's data.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Composition(pub(crate) Node<View>);
 

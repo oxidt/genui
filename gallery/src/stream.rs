@@ -5,8 +5,9 @@ use axum::extract::Query;
 use axum::{body::Body, http::StatusCode, response::IntoResponse};
 use futures_util::stream;
 use oxidt_genui::{
+    composition::{LiveLayout, Node},
     live::{LiveView, Progress},
-    view::MAX_ROWS,
+    view::{MAX_ROWS, Show},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -45,19 +46,36 @@ impl Job {
 
 enum Run {
     Job(Job),
+    Compact {
+        live: Option<LiveLayout>,
+        layout: String,
+        offset: usize,
+        total: usize,
+    },
     Rows(Box<LiveView>, Vec<Value>),
 }
 
 impl Run {
-    fn new(example: Example) -> Result<Self, &'static str> {
+    fn new(example: Example) -> Result<Self, String> {
         match example {
+            Example::Compact { layout, data } => {
+                // Only the replay knows the total in advance. Feed the text
+                // incrementally, just as a host would feed model deltas.
+                let total = layout.parse::<Node<Show>>()?.view_count();
+                Ok(Self::Compact {
+                    live: Some(LiveLayout::new(data)),
+                    layout,
+                    offset: 0,
+                    total,
+                })
+            }
             Example::Progress(job) => {
                 job.initial()?;
                 Ok(Self::Job(job))
             }
             Example::View { mut show, mut data } => {
                 let Some(Value::Array(rows)) = data.pointer_mut(&show.rows) else {
-                    return Err("Streaming needs an array of rows");
+                    return Err("Streaming needs an array of rows".into());
                 };
                 show.rows.clear();
                 Ok(Self::Rows(
@@ -65,7 +83,7 @@ impl Run {
                     std::mem::take(rows),
                 ))
             }
-            _ => Err("Choose progress, table, bar or line"),
+            _ => Err("Choose a compact layout, progress, table, bar or line".into()),
         }
     }
 
@@ -73,8 +91,32 @@ impl Run {
         &mut self,
         renderer: Renderer,
         index: usize,
-    ) -> Result<(Progress, String), &'static str> {
+    ) -> Result<(Progress, String), String> {
         let (progress, card) = match self {
+            Self::Compact {
+                live,
+                layout,
+                offset,
+                total,
+            } => {
+                let progress = Progress::new(index + 1, *total)?;
+                let snapshot = if progress.complete() {
+                    let mut stream = live.take().unwrap();
+                    stream.push(&layout[*offset..])?;
+                    stream.finish()?
+                } else {
+                    let stream = live.as_mut().unwrap();
+                    loop {
+                        let rest = &layout[*offset..];
+                        let ch = rest.chars().next().ok_or("Stream ended early")?;
+                        *offset += ch.len_utf8();
+                        if let Some(snapshot) = stream.push(&rest[..ch.len_utf8()])? {
+                            break snapshot;
+                        }
+                    }
+                };
+                (progress, PreviewCard::Composition(snapshot))
+            }
             Self::Job(job) => {
                 let progress = Progress::new(index + 1, job.steps.len())?;
                 (progress, job.card(progress))
@@ -95,7 +137,7 @@ pub async fn stream(
 ) -> Result<impl IntoResponse, (StatusCode, String)> {
     let run = serde_json::from_str(&body)
         .map_err(|e| e.to_string())
-        .and_then(|example| Run::new(example).map_err(String::from))
+        .and_then(Run::new)
         .map_err(|error| (StatusCode::UNPROCESSABLE_ENTITY, error))?;
 
     let frames = stream::unfold(Some((run, 0)), move |state| async move {
@@ -153,6 +195,30 @@ mod tests {
                 frames[1]["html"],
                 crate::render(renderer, &body).await.unwrap()
             );
+        }
+    }
+
+    #[tokio::test]
+    async fn compact_replay_adds_one_view_per_frame_and_finishes_like_preview() {
+        let examples: Value = serde_json::from_str(crate::EXAMPLES).unwrap();
+        let body = json!({"compact":{
+            "layout":examples["compact"], "data":examples["composition"]["composition"]["data"]
+        }})
+        .to_string();
+        for dioxus in [false, true] {
+            let renderer = Renderer { dioxus };
+            let mut run = Run::new(serde_json::from_str(&body).unwrap()).unwrap();
+            for index in 0..3 {
+                let (progress, html) = run.frame(renderer, index).await.unwrap();
+                assert_eq!(progress, Progress::new(index + 1, 3).unwrap());
+                assert_eq!(html.matches("<figure").count(), index + 1);
+                assert!(html.contains("€12,480"));
+                assert_eq!(html.contains("€8,260"), index >= 1);
+                assert_eq!(html.contains("<polyline"), index == 2);
+                if progress.complete() {
+                    assert_eq!(html, crate::render(renderer, &body).await.unwrap());
+                }
+            }
         }
     }
 

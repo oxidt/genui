@@ -1,7 +1,8 @@
 //! Compact layout syntax. Strings and comparison indices use JSON escaping and types.
-use super::{MAX_NODES, Node, count_node};
+use super::{Composition, MAX_NODES, Node, count_node};
 use crate::view::{MAX_COLUMNS, Show};
 use serde::de::DeserializeOwned;
+use serde_json::Value;
 use std::str::FromStr;
 
 impl FromStr for Node<Show> {
@@ -19,6 +20,7 @@ impl FromStr for Node<Show> {
         let mut parser = Parser {
             rest: input.trim_start(),
             remaining: MAX_NODES,
+            preview: false,
         };
         let error = match parser.node(1) {
             Ok(node) if parser.rest.is_empty() => return Ok(node),
@@ -35,6 +37,7 @@ impl FromStr for Node<Show> {
 struct Parser<'a> {
     rest: &'a str,
     remaining: usize,
+    preview: bool,
 }
 
 impl<'a> Parser<'a> {
@@ -98,9 +101,21 @@ impl<'a> Parser<'a> {
         let mut children = Vec::new();
         while !self.take("}") {
             if self.rest.is_empty() {
+                if self.preview {
+                    break;
+                }
                 return Err("Expected '}' to close the group");
             }
-            children.push(self.node(depth + 1)?);
+            match self.node(depth + 1) {
+                Ok(child) => children.push(child),
+                // A fragment may end inside the next child. Keep only the
+                // complete prefix, never skip ahead to a later sibling.
+                Err(_) if self.preview => {
+                    self.rest = "";
+                    break;
+                }
+                Err(error) => return Err(error),
+            }
         }
         if children.is_empty() {
             return Err("Layout groups need at least one child");
@@ -128,7 +143,8 @@ impl<'a> Parser<'a> {
         if columns.is_empty() || !self.take(")") {
             return Err("Expected a comma and field name, then ')'");
         }
-        let rows = if self.take("from") {
+        let has_from = self.take("from");
+        let rows = if has_from {
             self.json("Expected a quoted JSON pointer after 'from'")?
         } else {
             String::new()
@@ -142,6 +158,19 @@ impl<'a> Parser<'a> {
         } else {
             Vec::new()
         };
+        // A later fragment can still change which rows this view reads.
+        let can_extend = if name == "Compare" {
+            pick.is_empty()
+        } else {
+            !has_from
+        };
+        if self.preview
+            && can_extend
+            && !self.rest.starts_with('}')
+            && !self.rest.starts_with(|c: char| c.is_ascii_uppercase())
+        {
+            return Err("Waiting for the end of the view");
+        }
         Ok(Node::View(Show {
             kind: name.to_ascii_lowercase(),
             title,
@@ -149,5 +178,56 @@ impl<'a> Parser<'a> {
             columns,
             pick,
         }))
+    }
+}
+
+/// A single compact layout arriving in UTF-8 fragments. Only `finish`
+/// confirms the entire document. Drop the stream to cancel generation.
+pub struct LiveLayout {
+    source: Value,
+    text: String,
+    shown: usize,
+}
+
+impl LiveLayout {
+    pub fn new(source: Value) -> Self {
+        Self {
+            source,
+            text: String::new(),
+            shown: 0,
+        }
+    }
+
+    /// Append a model delta. Return the latest bound snapshot only when
+    /// another view is ready. Stop on error and keep the last good snapshot.
+    pub fn push(&mut self, delta: &str) -> Result<Option<Composition>, String> {
+        if self.text.len() + delta.len() > 64 * 1024 {
+            return Err("A streamed layout allows up to 64 KiB of text".into());
+        }
+        self.text.push_str(delta);
+        // Only a sibling, closing group, row path or pick list can commit a view.
+        if !delta.contains(|c: char| c.is_ascii_uppercase() || matches!(c, '}' | '"' | ']')) {
+            return Ok(None);
+        }
+        let mut parser = Parser {
+            rest: self.text.trim_start(),
+            remaining: MAX_NODES,
+            preview: true,
+        };
+        let Ok(layout) = parser.node(1) else {
+            return Ok(None);
+        };
+        let count = layout.view_count();
+        if count <= self.shown {
+            return Ok(None);
+        }
+        let snapshot = layout.bind(&self.source)?;
+        self.shown = count;
+        Ok(Some(snapshot))
+    }
+
+    /// Recheck the complete input with the strict parser, including trailing text.
+    pub fn finish(self) -> Result<Composition, String> {
+        Ok(self.text.parse::<Node<Show>>()?.bind(&self.source)?)
     }
 }

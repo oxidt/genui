@@ -46,6 +46,39 @@ let data = serde_json::json!({"days":[{"day":"Mon","total":42}]});
 let report = layout.bind(&data).unwrap();
 ```
 
+### Streaming a compact layout
+
+Pass the host's data to `LiveLayout::new` once. Feed it new text fragments
+in order. Render each returned snapshot with the same composition renderer
+used for static layouts.
+
+```rust
+use oxidt_genui::composition::LiveLayout;
+
+let mut live = LiveLayout::new(serde_json::json!({
+    "shop": {"sales": 42}, "deliveries": 5
+}));
+for delta in [
+    r#"Row { Figures("Sales", sales) fr"#,
+    r#"om "/shop" "#,
+    r#"Figures("Sent", deliveries) }"#,
+] {
+    if let Some(snapshot) = live.push(delta).unwrap() {
+        println!("{} views ready", snapshot.root().view_count());
+    }
+}
+let report = live.finish().unwrap();
+```
+
+- A fragment may end inside a string, field or clause. A view waits until
+  its optional `from` and `pick` clauses can no longer change its data.
+  One fragment can add several views at once.
+- Call `finish()` at end of input even if a preview looks complete. It checks
+  the whole document, including closing braces and trailing text. Save only
+  the successful final result. On error, stop and mark any preview incomplete.
+- Drop the stream to cancel. Each stream buffers up to 64 KiB of UTF-8 text
+  and uses the same depth and node limits as static layouts.
+
 ### Instructions for a model
 
 Return one layout without Markdown or commentary. Use only these components.
@@ -232,6 +265,9 @@ Use the **Topcoat** and **Dioxus** buttons to compare server-rendered HTML
 from the same draft. Switching renderers cancels the current stream and
 resets the preview. The gallery handles interactions with its existing
 JavaScript and Rust endpoints.
+
+Choose **Layout → Compact → Stream** to replay the layout one view at a time.
+The replay knows the total in advance. A live model stream needs no total.
 
 Choose **Progress → Start** or **Stream** on a table, bar chart or line chart.
 The local server replays the editor data over one newline-delimited JSON

@@ -92,8 +92,13 @@ function update(delay = 0) {
       card.innerHTML = text;
       card.inert = false;
       if (!$('formats').hidden) {
+        if (current === 'compact') {
+          streamButton.hidden = false;
+          streamButton.querySelector('span').textContent = 'Stream';
+        }
         status(current === 'data'
           ? 'Shared data for both layouts. Previewing ' + (layoutFormat === 'compact' ? 'Compact.' : 'JSON.')
+          : current === 'compact' ? 'Stream reveals each view as its fields become clear. Edit Data to change the values.'
           : 'Compact and JSON are separate drafts. Edit Data to change both previews.');
         return;
       }
@@ -145,7 +150,7 @@ streamButton.onclick = async () => {
   let count = '';
   try {
     const response = await fetch(endpoint('/stream'), {
-      method: 'POST', body: editor.value, signal: controller.signal,
+      method: 'POST', body: previewBody(), signal: controller.signal,
     });
     if (!response.ok) throw new Error(await response.text());
     for await (const frame of frames(response)) {
