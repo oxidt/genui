@@ -1,0 +1,125 @@
+const $ = id => document.getElementById(id);
+const editor = $('editor');
+const card = $('card');
+const tabs = document.querySelectorAll('[data-card]');
+const drafts = {};
+let examples, current, timer, copyTimer, revision = 0;
+
+function status(message, error = false) {
+  $('status').textContent = message;
+  $('status').classList.toggle('error', error);
+  editor.setAttribute('aria-invalid', error);
+}
+
+// Keep the native textarea for caret handling, undo, paste and accessibility.
+function highlight() {
+  const code = editor.value;
+  $('lines').textContent = code.split('\n').map((_, i) => i + 1).join('\n');
+  const syntax = $('syntax');
+  syntax.replaceChildren();
+  let end = 0;
+  for (const token of code.matchAll(/"(?:\\.|[^"\\\n])*"|[-\d][\d.eE+-]*|true|false|null/g)) {
+    const span = document.createElement('span');
+    span.textContent = token[0];
+    syntax.append(code.slice(end, token.index), span);
+    end = token.index + token[0].length;
+    span.className = token[0][0] !== '"' ? 'number' : /^\s*:/.test(code.slice(end)) ? 'key' : 'string';
+  }
+  syntax.append(code.slice(end) + '\n');
+  editor.onscroll();
+}
+
+editor.onscroll = () => {
+  $('syntax').scrollLeft = editor.scrollLeft;
+  $('syntax').scrollTop = $('lines').scrollTop = editor.scrollTop;
+};
+
+function update(delay = 0) {
+  highlight();
+  const id = ++revision;
+  clearTimeout(timer);
+  $('result').textContent = '';
+  card.inert = true;
+  status('Rendering…');
+  timer = setTimeout(async () => {
+    try {
+      const response = await fetch('/preview', {method: 'POST', body: editor.value});
+      const text = await response.text();
+      if (id !== revision) return;
+      if (!response.ok) throw new Error(text);
+      card.innerHTML = text;
+      card.inert = false;
+      status(card.querySelector('button') ? 'Choose a reply to simulate a chat message.' :
+        card.querySelector('a') ? 'Preview only. No account will be connected.' : 'Valid JSON');
+    } catch (error) {
+      if (id !== revision) return;
+      card.textContent = 'Fix the JSON to preview this card.';
+      status(error.message, true);
+    }
+  }, delay);
+}
+
+function select(name) {
+  current = name;
+  for (const tab of tabs) tab.setAttribute('aria-pressed', tab.dataset.card === name);
+  // Keep short rows and column lists on one line.
+  editor.value = drafts[name] ?? JSON.stringify(examples[name], null, 2)
+    .replace(/\{[^{}\[\]]*\}|\[[^{}\[\]]*\]/g,
+      row => row.length < 82 ? row.replace(/\n +/g, ' ') : row);
+  editor.scrollTop = editor.scrollLeft = 0;
+  update();
+}
+
+editor.oninput = () => {
+  drafts[current] = editor.value;
+  update(180);
+};
+$('reset').onclick = () => {
+  delete drafts[current];
+  select(current);
+};
+$('copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(editor.value);
+    const label = $('copy').querySelector('span');
+    label.textContent = 'Copied';
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => label.textContent = 'Copy', 1500);
+  } catch {
+    editor.select();
+    status('JSON selected. Use your keyboard to copy it.');
+  }
+};
+$('theme').onclick = () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme === 'light';
+  root.dataset.theme = dark ? 'dark' : 'light';
+  $('theme').setAttribute('aria-pressed', dark);
+};
+for (const id of ['wide', 'narrow']) {
+  $(id).onclick = () => {
+    $('frame').classList.toggle('mobile', id === 'narrow');
+    $('wide').setAttribute('aria-pressed', id === 'wide');
+    $('narrow').setAttribute('aria-pressed', id === 'narrow');
+  };
+}
+
+card.onsubmit = event => {
+  event.preventDefault();
+  $('result').textContent = event.submitter.value;
+};
+card.onclick = event => {
+  if (!event.target.closest('a')) return;
+  event.preventDefault();
+  $('result').textContent = 'In chat, this opens Connections to finish setup.';
+};
+
+async function start() {
+  examples = await (await fetch('/examples.json')).json();
+  for (const tab of tabs) tab.onclick = () => {
+    tab.scrollIntoView({block: 'nearest', inline: 'nearest'});
+    select(tab.dataset.card);
+  };
+  select('line');
+}
+start().catch(() => status('Could not load examples. Reload the page to retry.', true));

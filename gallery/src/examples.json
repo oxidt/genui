@@ -1,0 +1,97 @@
+{
+  "line": {
+    "view": {
+      "show": {
+        "kind": "line",
+        "title": "Weekly activity",
+        "columns": ["day", "messages"]
+      },
+      "data": [
+        {"day": "Mon", "messages": 42},
+        {"day": "Tue", "messages": 78},
+        {"day": "Wed", "messages": 61},
+        {"day": "Thu", "messages": 108},
+        {"day": "Fri", "messages": 86},
+        {"day": "Sat", "messages": 92},
+        {"day": "Sun", "messages": 134}
+      ]
+    }
+  },
+  "bar": {
+    "view": {
+      "show": {
+        "kind": "bar",
+        "title": "Time by project",
+        "columns": ["project", "hours"]
+      },
+      "data": [
+        {"project": "BotHub", "hours": 16},
+        {"project": "Oxidt UI", "hours": 12},
+        {"project": "Frida", "hours": 8},
+        {"project": "Pam", "hours": 5}
+      ]
+    }
+  },
+  "figures": {
+    "view": {
+      "show": {
+        "kind": "figures",
+        "title": "Weather in Hamburg",
+        "columns": ["temperature", "condition", "wind"]
+      },
+      "data": {"temperature": "18 °C", "condition": "Sunny", "wind": "12 km/h"}
+    }
+  },
+  "table": {
+    "view": {
+      "show": {
+        "kind": "table",
+        "title": "Upcoming departures",
+        "columns": ["time", "destination", "platform"]
+      },
+      "data": [
+        {"time": "08:12", "destination": "Berlin", "platform": 4},
+        {"time": "08:28", "destination": "Kiel", "platform": 8},
+        {"time": "09:02", "destination": "Bremen", "platform": 12}
+      ]
+    }
+  },
+  "compare": {
+    "view": {
+      "show": {
+        "kind": "compare",
+        "title": "Hamburg to Copenhagen",
+        "columns": ["route", "duration", "changes", "fare"]
+      },
+      "data": [
+        {"route": "Train", "duration": "4h 40m", "changes": 0, "fare": "€64"},
+        {"route": "Bus", "duration": "5h 25m", "changes": 1, "fare": "€39"}
+      ]
+    }
+  },
+  "list": {
+    "block": {
+      "kind": "list",
+      "title": "Today's schedule",
+      "groups": [{
+        "day": "Monday, 14 December",
+        "items": [
+          {"time": "09:00", "title": "Team check-in", "strong": true},
+          {"time": "11:30", "title": "Design review", "status": "changed", "detail": "Moved to Studio B"},
+          {"time": "14:00", "title": "Partner call", "status": "cancelled"}
+        ]
+      }]
+    }
+  },
+  "decision": {
+    "decision": {
+      "title": "How would you like to get there?",
+      "choices": ["By train", "By bus", "Show both"]
+    }
+  },
+  "connection": {
+    "connection": {
+      "service": "calendar"
+    }
+  }
+}

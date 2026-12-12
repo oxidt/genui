@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Card gallery · Oxidt GenUI</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/gallery.css">
+  <script defer src="/gallery.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M2 10 16 3 30 10 16 17Z" fill="currentColor" stroke="none"/>
+        <path d="m3 16 13 6.5L29 16M3 22l13 6.5L29 22" stroke-width="3"/>
+      </svg>
+      <strong>Oxidt</strong><span class="slash">/</span>GenUI
+      <button id="theme" class="tool" aria-label="Dark mode" aria-pressed="false" title="Toggle dark mode">
+        <svg viewBox="0 0 24 24"><path d="M20.7 14A9 9 0 0 1 10 3.3 9 9 0 1 0 20.7 14Z"/></svg>
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="wrap">
+    <h1>Card gallery<span>.</span></h1>
+    <p class="intro">Pick a card and edit its JSON to see the preview update.</p>
+    <nav aria-label="Card examples">
+      <button data-card="line"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M6 15l5-6 4 3 6-8"/></svg>Line chart</button>
+      <button data-card="bar"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8" /></svg>Bar chart</button>
+      <button data-card="figures"><svg viewBox="0 0 24 24"><path d="M3 8h18M3 16h18M10 3 7 21M17 3l-3 18"/></svg>Key figures</button>
+      <button data-card="table"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 10v10"/></svg>Table</button>
+      <button data-card="compare"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/></svg>Comparison</button>
+      <button data-card="list"><svg viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.2M3 12h.2M3 19h.2"/></svg>List</button>
+      <button data-card="decision"><svg viewBox="0 0 24 24"><path d="M3 6q0-3 3-3h12q3 0 3 3v9q0 3-3 3H9l-6 4Z M8 10l3 3 5-6"/></svg>Decision</button>
+      <button data-card="connection"><svg viewBox="0 0 24 24"><path d="M9 8V3m6 5V3M5 8h14M7 8v4a5 5 0 0 0 10 0V8m-5 9v4"/></svg>Connection</button>
+    </nav>
+    <div class="workspace">
+      <section class="pane">
+        <div class="toolbar">
+          <h2><i></i>Live preview</h2>
+          <div class="sizes" role="group" aria-label="Preview width">
+            <button class="tool" id="wide" title="Full width" aria-label="Full width" aria-pressed="true">
+              <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M9 21h6m-3 0v-3"/></svg>
+            </button>
+            <button class="tool" id="narrow" title="Mobile width" aria-label="Mobile width" aria-pressed="false">
+              <svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="canvas">
+          <div id="frame">
+            <form id="card"></form>
+            <output id="result"></output>
+          </div>
+        </div>
+      </section>
+      <section class="pane">
+        <div class="toolbar">
+          <h2><svg viewBox="0 0 24 24"><path d="M9 3H7q-2 0-2 2v4q0 3-3 3 3 0 3 3v4q0 2 2 2h2m6-18h2q2 0 2 2v4q0 3 3 3-3 0-3 3v4q0 2-2 2h-2"/></svg><label for="editor">JSON input</label></h2>
+          <button id="reset" class="tool" title="Reset example" aria-label="Reset example">
+            <svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>
+          </button>
+          <button id="copy" class="tool"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg><span>Copy</span></button>
+        </div>
+        <div class="editor">
+          <pre id="lines" aria-hidden="true"></pre>
+          <pre id="syntax" aria-hidden="true"></pre>
+          <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-describedby="status"></textarea>
+        </div>
+        <p id="status" role="status">Loading examples…</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

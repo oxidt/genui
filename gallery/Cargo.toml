@@ -1,0 +1,19 @@
+[package]
+name = "oxidt-genui-gallery"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+axum = "0.8"
+oxidt-genui = { path = "..", features = ["topcoat"] }
+oxidt-ui = { git = "https://github.com/oxidt/oxidt-ui", tag = "v0.3.0" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt"] }
+topcoat = { version = "=0.12.1", default-features = false, features = ["view"] }
+
+[build-dependencies]
+topcoat-tailwind = "=0.12.1"

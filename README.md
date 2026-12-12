@@ -47,3 +47,18 @@ Omit `features` if you only need the data types and validation.
 ```toml
 oxidt-genui = { version = "0.1.0", registry = "oxidt", features = ["topcoat"] }
 ```
+
+## Interactive gallery
+
+From the repository root, run `cargo run --locked --manifest-path gallery/Cargo.toml`
+and open [the gallery](http://127.0.0.1:3101). The gallery has its own Cargo
+workspace so applications only pull in the library.
+
+Edit the JSON to render a card locally. For charts, figures, tables and
+comparisons, `view.show` selects fields from `view.data`. Switch examples
+to compare drafts or reset the selected one. Reloading clears all edits.
+
+Decision replies and connection links are simulations. The gallery sends
+nothing to chat, opens no account forms and stores no credentials.
+
+Run `cargo test --locked --manifest-path gallery/Cargo.toml` to check the examples.
