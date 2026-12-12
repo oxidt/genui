@@ -89,6 +89,32 @@
       "choices": ["By train", "By bus", "Show both"]
     }
   },
+  "date": {
+    "form": {
+      "title": "When should I remind you?",
+      "fields": [
+        {"kind": "date", "label": "Reminder date"}
+      ]
+    }
+  },
+  "multi": {
+    "form": {
+      "title": "What goes in your morning briefing?",
+      "fields": [
+        {"kind": "multi", "label": "Topics", "choices": ["Weather", "Calendar", "Travel", "Tasks"]}
+      ]
+    }
+  },
+  "form": {
+    "form": {
+      "title": "Plan a team lunch",
+      "fields": [
+        {"kind": "date", "label": "Lunch date"},
+        {"kind": "multi", "label": "Menu options", "choices": ["Vegetarian", "Vegan", "Fish", "Meat"]},
+        {"kind": "range", "label": "Guests", "min": 2, "max": 12}
+      ]
+    }
+  },
   "connection": {
     "connection": {
       "service": "calendar"

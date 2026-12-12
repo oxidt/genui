@@ -39,6 +39,36 @@ to the CSS passed to Tailwind. Watch that directory for changes.
 
 Run `cargo test` and `cargo test --all-features` to check both builds.
 
+## Input cards
+
+The host can ask for dates, multiple choices and whole numbers in one
+`oxidt_genui::form::Form`. These are host-defined forms, separate from
+`Card::decode`. A single field works for a standalone picker.
+
+```json
+{
+  "title": "Plan a team lunch",
+  "fields": [
+    {"kind": "date", "label": "Lunch date"},
+    {"kind": "multi", "label": "Menu options", "choices": ["Vegetarian", "Fish", "Meat"]},
+    {"kind": "range", "label": "Guests", "min": 2, "max": 12}
+  ]
+}
+```
+
+1. Deserialize the definition into `Form`. Render `form_card(cx, form, submit_label)`
+   inside the host's POST form. The gallery wraps this definition in `{"form": …}`.
+2. Keep the original definition with the pending question. Check that the question
+   is still open for this user, then call `form.submit(&pairs)` on that definition.
+   Pass only the card controls, preserving repeated names like `field_1`.
+3. Use `submission_card(cx, submission)` for the read-only result. Dates are
+   `YYYY-MM-DD` strings, selections are arrays in display order, and slider values
+   are integers. All fields are required. No free text, credentials or actions
+   are accepted as input types.
+
+For a live slider readout, the gallery updates the hidden `output` in the
+same `[data-genui-field]` on input. Native controls submit without JavaScript.
+
 ## Installation
 
 With your Oxidt registry configured in Cargo, add this under `[dependencies]`.

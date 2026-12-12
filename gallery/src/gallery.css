@@ -31,7 +31,7 @@ nav button, .tool {
   font-size: 13px; font-weight: 500; gap: 8px; justify-content: center;
   cursor: pointer; border-radius: 8px; height: 34px; padding: 0 9px;
 }
-nav button { padding: 0 13px; height: 38px; border: 1px solid var(--rule); }
+nav button { padding: 0 10px; height: 38px; border: 1px solid var(--rule); }
 .tool:hover, nav button[aria-pressed=false]:hover { background: var(--wash); color: var(--ink); }
 nav [aria-pressed=true] { color: var(--paper); background: var(--ink); border-color: var(--ink); }
 .workspace {
@@ -59,6 +59,10 @@ h2 i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-succ
 #frame.mobile { max-width: 320px; }
 #card > * { box-shadow: 0 6px 20px -8px #0002, 0 1px 2px #0001; border-color: var(--rule); }
 .workspace:has(.error) #card { color: var(--muted); font-size: 14px; text-align: center; }
+#submitted { margin-top: 12px; background: var(--paper); border: 1px solid var(--rule); border-radius: 12px; font-size: 13px; }
+#again { float: right; margin: 4px; }
+#payload summary { cursor: pointer; padding: 11px 14px; }
+#answers { padding: 0 14px 14px; white-space: pre-wrap; font-size: 12px; }
 #result:not(:empty) {
   display: block; margin: 14px 0 0 auto; padding: 9px 14px;
   background: var(--ink); color: var(--paper); width: fit-content; font-size: 14px; border-radius: 14px 14px 2px;

@@ -1,6 +1,7 @@
 //! Views built from JSON data and list cards supplied by the application.
 pub mod blocks;
 mod decision;
+pub mod form;
 pub use decision::Decision;
 #[cfg(feature = "topcoat")]
 pub mod topcoat;
@@ -27,4 +28,18 @@ impl Card {
             _ => None,
         }
     }
+}
+
+fn plain(text: &str, max: usize) -> bool {
+    !text.is_empty()
+        && text.chars().count() <= max
+        && text.split_whitespace().collect::<Vec<_>>().join(" ") == text
+        && !text.chars().any(|c| c.is_control() || matches!(c,
+            '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}'))
+}
+
+fn valid_choices(choices: &[String]) -> bool {
+    choices.iter().enumerate().all(|(i, choice)| {
+        plain(choice, 60) && !choice.starts_with('/') && !choices[..i].contains(choice)
+    })
 }

@@ -9,22 +9,11 @@ pub struct Decision {
 
 impl Decision {
     pub fn new(title: String, choices: Vec<String>) -> Result<Self, &'static str> {
-        fn plain(text: &str, max: usize) -> bool {
-            !text.is_empty()
-                && text.chars().count() <= max
-                && text.split_whitespace().collect::<Vec<_>>().join(" ") == text
-                && !text.chars().any(|c| c.is_control() || matches!(c,
-                    '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}'))
-        }
-        if !plain(&title, 160) || !(2..=4).contains(&choices.len()) {
+        if !crate::plain(&title, 160) || !(2..=4).contains(&choices.len()) {
             return Err("Supply a short question and two to four replies");
         }
-        for (at, choice) in choices.iter().enumerate() {
-            if !plain(choice, 60) || choice.starts_with('/') || choices[..at].contains(choice) {
-                return Err(
-                    "Use distinct single-line replies up to 60 characters, without commands",
-                );
-            }
+        if !crate::valid_choices(&choices) {
+            return Err("Use distinct single-line replies up to 60 characters, without commands");
         }
         Ok(Self { title, choices })
     }

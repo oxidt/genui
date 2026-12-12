@@ -38,6 +38,8 @@ function update(delay = 0) {
   highlight();
   const id = ++revision;
   clearTimeout(timer);
+  $('submitted').hidden = true;
+  $('payload').open = false;
   $('result').textContent = '';
   card.inert = true;
   status('Rendering…');
@@ -49,7 +51,14 @@ function update(delay = 0) {
       if (!response.ok) throw new Error(text);
       card.innerHTML = text;
       card.inert = false;
-      status(card.querySelector('button') ? 'Choose a reply to simulate a chat message.' :
+      for (const range of card.querySelectorAll('input[type="range"]')) {
+        const output = range.closest('[data-genui-field]').querySelector('output');
+        output.hidden = false;
+        range.oninput = () => output.value = range.value;
+        range.oninput();
+      }
+      status(card.querySelector('input') ? 'Submit to preview the structured reply. Nothing is saved.' :
+        card.querySelector('button') ? 'Choose a reply to simulate a chat message.' :
         card.querySelector('a') ? 'Preview only. No account will be connected.' : 'Valid JSON');
     } catch (error) {
       if (id !== revision) return;
@@ -65,7 +74,10 @@ function select(name) {
   // Keep short rows and column lists on one line.
   editor.value = drafts[name] ?? JSON.stringify(examples[name], null, 2)
     .replace(/\{[^{}\[\]]*\}|\[[^{}\[\]]*\]/g,
-      row => row.length < 82 ? row.replace(/\n +/g, ' ') : row);
+      row => {
+        const inline = row.replace(/\n +/g, ' ');
+        return inline.length <= 52 ? inline : row;
+      });
   editor.scrollTop = editor.scrollLeft = 0;
   update();
 }
@@ -104,9 +116,37 @@ for (const id of ['wide', 'narrow']) {
   };
 }
 
-card.onsubmit = event => {
+$('again').onclick = () => update();
+card.oninput = () => { $('result').textContent = ''; };
+card.onsubmit = async event => {
   event.preventDefault();
-  $('result').textContent = event.submitter.value;
+  if (event.submitter?.name === 'text') {
+    $('result').textContent = event.submitter.value;
+    return;
+  }
+  const id = ++revision;
+  const pairs = [...new FormData(card)];
+  card.inert = true;
+  try {
+    const response = await fetch('/submit', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({form: JSON.parse(editor.value).form, pairs}),
+    });
+    const text = await response.text();
+    if (revision !== id) return;
+    if (!response.ok) throw new Error(text);
+    const {html, answers} = JSON.parse(text);
+    card.innerHTML = html;
+    $('result').textContent = '';
+    $('answers').textContent = JSON.stringify(answers, null, 2);
+    $('submitted').hidden = false;
+    status('Reply validated locally. Nothing was saved.');
+  } catch (error) {
+    if (revision === id) $('result').textContent = error.message;
+  } finally {
+    if (revision === id) card.inert = false;
+  }
 };
 card.onclick = event => {
   if (!event.target.closest('a')) return;
