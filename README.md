@@ -1,0 +1,49 @@
+# oxidt-genui
+
+Build tables, figures, bar and line charts, and comparisons from a JSON result.
+Apps can also supply grouped lists with badges, status and actions.
+
+```rust
+use oxidt_genui::view::{Show, view};
+
+let request: Show = serde_json::from_str(
+    r#"{"kind":"bar","title":"Orders","columns":["day","count"]}"#,
+).unwrap();
+let card = view(&request, r#"[{"day":"Mon","count":3}]"#).unwrap();
+assert_eq!(card.rows[0], ["Mon", "3"]);
+```
+
+The host chooses the source result and enforces access. The request names
+fields. Every cell comes from the source. Use `Card::decode(&message.role,
+&message.card)` with BotHub client messages.
+
+## Topcoat
+
+Enable the `topcoat` feature and include the Oxidt UI theme. In the app build
+script, read `DEP_OXIDT_GENUI_SOURCE` and add `@source "{path}/**/*.rs";`
+to the CSS passed to Tailwind. Watch that directory for changes.
+
+- `view_card(cx, view, format_cell, translate)` renders a view. Unrecognized or
+  incompatible layouts fall back to a table.
+- `block_card(cx, block, format_day, translate, |_| ())` renders a read-only list.
+  Only supply an action renderer for actions the app has authorized.
+
+- `decision_card(cx, decision, reply_label)` belongs inside a native chat POST
+  form. The clicked button sends its visible label as `text`. Pass
+  `Some("Send a reply".into())` for the current question and `None` for
+  history. Keep approvals and credentials on their dedicated routes.
+
+- `connect_card(cx, service, chat, translate)` links to the host's Connections
+  page for `mail` or `calendar`. Supply the server's missing service and
+  `main` or the current chat UUID. No login or model-provided URL is accepted.
+
+Run `cargo test` and `cargo test --all-features` to check both builds.
+
+## Installation
+
+With your Oxidt registry configured in Cargo, add this under `[dependencies]`.
+Omit `features` if you only need the data types and validation.
+
+```toml
+oxidt-genui = { version = "0.1.0", registry = "oxidt", features = ["topcoat"] }
+```

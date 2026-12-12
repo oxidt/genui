@@ -1,0 +1,20 @@
+[package]
+name = "oxidt-genui"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Typed, data-backed views and list cards with optional Topcoat rendering"
+links = "oxidt_genui"
+repository = "https://ci.oxidt.com/repos/hauju/oxidt-genui"
+publish = ["oxidt"]
+
+[features]
+topcoat = ["dep:topcoat"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+topcoat = { version = "=0.12.1", default-features = false, features = ["view"], optional = true }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt"] }
