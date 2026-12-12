@@ -1,4 +1,5 @@
 {
+  "compact": "Card(\"Weekly store report\") {\n  Row {\n    Figures(\"Online\", revenue) from \"/online\"\n    Figures(\"In store\", revenue) from \"/store\"\n  }\n  Line(\"Daily orders\", day, orders) from \"/daily\"\n}",
   "composition": {
     "composition": {
       "layout": {

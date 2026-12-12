@@ -1,0 +1,153 @@
+//! Compact layout syntax. Strings and comparison indices use JSON escaping and types.
+use super::{MAX_NODES, Node, count_node};
+use crate::view::{MAX_COLUMNS, Show};
+use serde::de::DeserializeOwned;
+use std::str::FromStr;
+
+impl FromStr for Node<Show> {
+    type Err = String;
+
+    /// Parse one layout. Bind the result to host data to validate the requested views.
+    ///
+    /// ```
+    /// use oxidt_genui::{composition::Node, view::Show};
+    /// let layout: Node<Show> = r#"Line("Sales", day, total) from "/days""#.parse().unwrap();
+    /// let result = serde_json::json!({"days":[{"day":"Mon","total":42}]});
+    /// let report = layout.bind(&result).unwrap();
+    /// ```
+    fn from_str(input: &str) -> Result<Self, Self::Err> {
+        let mut parser = Parser {
+            rest: input.trim_start(),
+            remaining: MAX_NODES,
+        };
+        let error = match parser.node(1) {
+            Ok(node) if parser.rest.is_empty() => return Ok(node),
+            Ok(_) => "Expected a single layout",
+            Err(message) => message,
+        };
+        let prefix = &input[..input.len() - parser.rest.len()];
+        let line = prefix.matches('\n').count() + 1;
+        let column = prefix.rsplit('\n').next().unwrap().chars().count() + 1;
+        Err(format!("Line {line}, column {column}: {error}"))
+    }
+}
+
+struct Parser<'a> {
+    rest: &'a str,
+    remaining: usize,
+}
+
+impl<'a> Parser<'a> {
+    fn take(&mut self, token: &str) -> bool {
+        if let Some(rest) = self.rest.strip_prefix(token) {
+            self.rest = rest.trim_start();
+            return true;
+        }
+        false
+    }
+
+    fn word(&mut self) -> &'a str {
+        let end = self
+            .rest
+            .find(|c: char| !c.is_ascii_alphanumeric() && !"_-/~".contains(c))
+            .unwrap_or(self.rest.len());
+        let (word, rest) = self.rest.split_at(end);
+        self.rest = rest.trim_start();
+        word
+    }
+
+    fn json<T: DeserializeOwned>(&mut self, message: &'static str) -> Result<T, &'static str> {
+        let mut stream = serde_json::Deserializer::from_str(self.rest).into_iter::<T>();
+        let value = stream.next().ok_or(message)?.map_err(|_| message)?;
+        self.rest = self.rest[stream.byte_offset()..].trim_start();
+        Ok(value)
+    }
+
+    fn title(&mut self) -> Result<String, &'static str> {
+        if !self.take("(") {
+            return Err("Expected '(' before the title");
+        }
+        self.json("Expected a double-quoted title")
+    }
+
+    fn node(&mut self, depth: usize) -> Result<Node<Show>, &'static str> {
+        count_node(depth, &mut self.remaining)?;
+        match self.word() {
+            "Card" => {
+                let title = self.title()?;
+                if !self.take(")") {
+                    return Err("Expected ')' after the card title");
+                }
+                Ok(Node::Card {
+                    title,
+                    children: self.children(depth)?,
+                })
+            }
+            "Row" => Ok(Node::Row(self.children(depth)?)),
+            "Stack" => Ok(Node::Stack(self.children(depth)?)),
+            "Grid" => Ok(Node::Grid(self.children(depth)?)),
+            name @ ("Table" | "Bar" | "Line" | "Figures" | "Compare") => self.view(name),
+            _ => Err("Expected Card, Row, Stack, Grid, Table, Bar, Line, Figures or Compare"),
+        }
+    }
+
+    fn children(&mut self, depth: usize) -> Result<Vec<Node<Show>>, &'static str> {
+        if !self.take("{") {
+            return Err("Expected '{' before the children");
+        }
+        let mut children = Vec::new();
+        while !self.take("}") {
+            if self.rest.is_empty() {
+                return Err("Expected '}' to close the group");
+            }
+            children.push(self.node(depth + 1)?);
+        }
+        if children.is_empty() {
+            return Err("Layout groups need at least one child");
+        }
+        Ok(children)
+    }
+
+    fn view(&mut self, name: &str) -> Result<Node<Show>, &'static str> {
+        let title = self.title()?;
+        let mut columns = Vec::new();
+        while self.take(",") {
+            if columns.len() == MAX_COLUMNS {
+                return Err("Name one to six columns");
+            }
+            let field: String = if self.rest.starts_with('"') {
+                self.json("Expected a quoted field name")?
+            } else {
+                self.word().into()
+            };
+            if field.is_empty() {
+                return Err("Expected a field name");
+            }
+            columns.push(field);
+        }
+        if columns.is_empty() || !self.take(")") {
+            return Err("Expected a comma and field name, then ')'");
+        }
+        let rows = if self.take("from") {
+            self.json("Expected a quoted JSON pointer after 'from'")?
+        } else {
+            String::new()
+        };
+        let pick = if name == "Compare" && self.take("pick") {
+            let indices: Vec<usize> = self.json("Expected row indices such as [0, 2]")?;
+            if !(2..=4).contains(&indices.len()) {
+                return Err("Pick two to four rows");
+            }
+            indices
+        } else {
+            Vec::new()
+        };
+        Ok(Node::View(Show {
+            kind: name.to_ascii_lowercase(),
+            title,
+            rows,
+            columns,
+            pick,
+        }))
+    }
+}

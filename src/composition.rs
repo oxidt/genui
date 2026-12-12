@@ -1,9 +1,12 @@
 //! Compose read-only views over one result selected by the host.
+mod compact;
+
 use crate::view::{Show, View, project};
 use serde::Deserialize;
 use serde_json::Value;
 
-/// Deserialize a layout as `Node<Show>`. Binding it replaces requests with views.
+/// Parse compact text with `str::parse` or deserialize JSON as `Node<Show>`.
+/// Binding it replaces requests with views.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Node<T> {
@@ -24,10 +27,23 @@ impl Composition {
     }
 }
 
+const MAX_NODES: usize = 32;
+
+fn count_node(depth: usize, remaining: &mut usize) -> Result<(), &'static str> {
+    if depth > 6 {
+        return Err("Layouts allow at most six levels");
+    }
+    if *remaining == 0 {
+        return Err("Layouts allow at most 32 nodes");
+    }
+    *remaining -= 1;
+    Ok(())
+}
+
 impl Node<Show> {
     /// Resolve all children or reject the whole layout. Count containers and views.
     pub fn bind(self, source: &Value) -> Result<Composition, &'static str> {
-        let mut remaining = 32;
+        let mut remaining = MAX_NODES;
         self.resolve(source, 1, &mut remaining).map(Composition)
     }
 
@@ -37,13 +53,7 @@ impl Node<Show> {
         depth: usize,
         remaining: &mut usize,
     ) -> Result<Node<View>, &'static str> {
-        if depth > 6 {
-            return Err("Layouts allow at most six levels");
-        }
-        if *remaining == 0 {
-            return Err("Layouts allow at most 32 nodes");
-        }
-        *remaining -= 1;
+        count_node(depth, remaining)?;
         let mut bind = |children: Vec<Self>| {
             if children.is_empty() {
                 return Err("Layout groups need at least one child");

@@ -16,6 +16,8 @@ for (const name of ['topcoat', 'dioxus']) {
 }
 const tabs = document.querySelectorAll('[data-card]');
 const drafts = {};
+const formats = document.querySelectorAll('[data-format]');
+let layoutFormat = 'compact';
 let examples, current, timer, copyTimer, revision = 0;
 
 function status(message, error = false) {
@@ -31,12 +33,16 @@ function highlight() {
   const syntax = $('syntax');
   syntax.replaceChildren();
   let end = 0;
-  for (const token of code.matchAll(/"(?:\\.|[^"\\\n])*"|[-\d][\d.eE+-]*|true|false|null/g)) {
+  const tokens = current === 'compact'
+    ? /"(?:\\.|[^"\\\n])*"|\b(?:Card|Row|Grid|Stack|Table|Bar|Line|Figures|Compare|from|pick)\b|\d+/g
+    : /"(?:\\.|[^"\\\n])*"|[-\d][\d.eE+-]*|true|false|null/g;
+  for (const token of code.matchAll(tokens)) {
     const span = document.createElement('span');
     span.textContent = token[0];
     syntax.append(code.slice(end, token.index), span);
     end = token.index + token[0].length;
-    span.className = token[0][0] !== '"' ? 'number' : /^\s*:/.test(code.slice(end)) ? 'key' : 'string';
+    if (current === 'compact' && /^[a-z]/i.test(token[0])) span.className = 'key';
+    else span.className = token[0][0] !== '"' ? 'number' : /^\s*:/.test(code.slice(end)) ? 'key' : 'string';
   }
   syntax.append(code.slice(end) + '\n');
   editor.onscroll();
@@ -46,6 +52,22 @@ editor.onscroll = () => {
   $('syntax').scrollLeft = editor.scrollLeft;
   $('syntax').scrollTop = $('lines').scrollTop = editor.scrollTop;
 };
+
+// The layout drafts share one data document. Editing data previews the last layout.
+function previewBody() {
+  if ($('formats').hidden) return editor.value;
+  const read = name => {
+    try {
+      return drafts[name] === undefined ? examples[name] : JSON.parse(drafts[name]);
+    } catch (error) {
+      throw new Error((name === 'data' ? 'Data' : 'JSON layout') + ': ' + error.message);
+    }
+  };
+  const data = read('data');
+  return layoutFormat === 'compact'
+    ? JSON.stringify({compact: {layout: drafts.compact ?? examples.compact, data}})
+    : JSON.stringify({composition: {layout: read('json'), data}});
+}
 
 function update(delay = 0) {
   activeStream?.abort();
@@ -63,12 +85,18 @@ function update(delay = 0) {
   status('Rendering…');
   timer = setTimeout(async () => {
     try {
-      const response = await fetch(endpoint('/preview'), {method: 'POST', body: editor.value});
+      const response = await fetch(endpoint('/preview'), {method: 'POST', body: previewBody()});
       const text = await response.text();
       if (id !== revision) return;
       if (!response.ok) throw new Error(text);
       card.innerHTML = text;
       card.inert = false;
+      if (!$('formats').hidden) {
+        status(current === 'data'
+          ? 'Shared data for both layouts. Previewing ' + (layoutFormat === 'compact' ? 'Compact.' : 'JSON.')
+          : 'Compact and JSON are separate drafts. Edit Data to change both previews.');
+        return;
+      }
       const {progress, view} = JSON.parse(editor.value);
       if (progress || ['line', 'bar', 'table'].includes(view?.show?.kind)) {
         streamButton.hidden = false;
@@ -87,7 +115,7 @@ function update(delay = 0) {
         card.querySelector('a') ? 'Preview only. No account will be connected.' : 'Valid JSON');
     } catch (error) {
       if (id !== revision) return;
-      card.textContent = 'Fix the JSON to preview this card.';
+      card.textContent = 'Fix the input to preview this card.';
       status(error.message, true);
     }
   }, delay);
@@ -147,14 +175,20 @@ streamButton.onclick = async () => {
 
 function select(name) {
   current = name;
-  for (const tab of tabs) tab.setAttribute('aria-pressed', tab.dataset.card === name);
+  const layout = ['compact', 'json', 'data'].includes(name);
+  if (layout && name !== 'data') layoutFormat = name;
+  $('formats').hidden = !layout;
+  $('editor-title').hidden = layout;
+  editor.setAttribute('aria-label', {compact: 'Compact layout', json: 'JSON layout', data: 'Shared data'}[name] ?? 'JSON input');
+  for (const button of formats) button.setAttribute('aria-pressed', button.dataset.format === name);
+  for (const tab of tabs) tab.setAttribute('aria-pressed', tab.dataset.card === (layout ? 'composition' : name));
   // Keep short rows and column lists on one line.
-  editor.value = drafts[name] ?? JSON.stringify(examples[name], null, 2)
+  editor.value = drafts[name] ?? (name === 'compact' ? examples.compact : JSON.stringify(examples[name], null, 2)
     .replace(/\{[^{}\[\]]*\}|\[[^{}\[\]]*\]/g,
       row => {
         const inline = row.replace(/\n +/g, ' ');
         return inline.length <= 52 ? inline : row;
-      });
+      }));
   editor.scrollTop = editor.scrollLeft = 0;
   update();
 }
@@ -176,7 +210,7 @@ $('copy').onclick = async () => {
     copyTimer = setTimeout(() => label.textContent = 'Copy', 1500);
   } catch {
     editor.select();
-    status('JSON selected. Use your keyboard to copy it.');
+    status('Input selected. Use your keyboard to copy it.');
   }
 };
 $('theme').onclick = () => {
@@ -233,9 +267,12 @@ card.onclick = event => {
 
 async function start() {
   examples = await (await fetch('/examples.json')).json();
+  examples.json = examples.composition.composition.layout;
+  examples.data = examples.composition.composition.data;
+  for (const button of formats) button.onclick = () => select(button.dataset.format);
   for (const tab of tabs) tab.onclick = () => {
     tab.scrollIntoView({block: 'nearest', inline: 'nearest'});
-    select(tab.dataset.card);
+    select(tab.dataset.card === 'composition' ? layoutFormat : tab.dataset.card);
   };
   select('line');
 }

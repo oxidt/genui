@@ -59,6 +59,9 @@ nav [aria-pressed=true] { color: var(--paper); background: var(--ink); border-co
 h2 { gap: 10px; font-size: 14px; font-weight: 600; margin-right: auto; }
 h2 i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-success); }
 .workspace:has(.error) h2 i { background: var(--color-error); }
+#formats { margin-right: auto; }
+#formats:not([hidden]) { display: flex; }
+#formats .tool { padding: 0 8px; }
 .sizes { background: var(--wash); padding: 3px; border-radius: 9px; gap: 2px; }
 .sizes .tool { height: 28px; border-radius: 6px; color: var(--muted); }
 .sizes [aria-pressed=true] { color: var(--ink); background: var(--paper); box-shadow: 0 1px 4px #0002; }
@@ -116,6 +119,10 @@ h2 i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-succ
   .editor :is(pre, textarea) { font-size: 12px; left: 31px; padding-left: 8px; }
   #lines { width: 29px; }
   #editor { width: calc(100% - 31px); }
+}
+@media (max-width: 430px) {
+  #formats .tool { padding: 0 5px; font-size: 12px; }
+  #formats:not([hidden]) ~ #copy span { display: none; }
 }
 @media (forced-colors: active) {
   #syntax { display: none; }

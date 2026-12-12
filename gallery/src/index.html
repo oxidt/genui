@@ -28,7 +28,7 @@
   </header>
   <main class="wrap">
     <h1>Card gallery<span>.</span></h1>
-    <p class="intro">Pick a card and edit its JSON to see the preview update.</p>
+    <p class="intro">Pick a card and edit its input to see the preview update.</p>
     <nav aria-label="Card examples">
       <button data-card="composition"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 11h18M12 3v8"/></svg>Layout</button>
       <button data-card="line"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M6 15l5-6 4 3 6-8"/></svg>Line chart</button>
@@ -79,11 +79,16 @@
       </section>
       <section class="pane">
         <div class="toolbar">
-          <h2><svg viewBox="0 0 24 24"><path d="M9 3H7q-2 0-2 2v4q0 3-3 3 3 0 3 3v4q0 2 2 2h2m6-18h2q2 0 2 2v4q0 3 3 3-3 0-3 3v4q0 2-2 2h-2"/></svg><label for="editor">JSON input</label></h2>
+          <h2 id="editor-title"><svg viewBox="0 0 24 24"><path d="M9 3H7q-2 0-2 2v4q0 3-3 3 3 0 3 3v4q0 2 2 2h2m6-18h2q2 0 2 2v4q0 3 3 3-3 0-3 3v4q0 2-2 2h-2"/></svg><label for="editor">JSON input</label></h2>
+          <div id="formats" class="sizes" role="group" aria-label="Layout editor" hidden>
+            <button type="button" class="tool" data-format="compact">Compact</button>
+            <button type="button" class="tool" data-format="json">JSON</button>
+            <button type="button" class="tool" data-format="data">Data</button>
+          </div>
           <button id="reset" class="tool" title="Reset example" aria-label="Reset example">
             <svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>
           </button>
-          <button id="copy" class="tool"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg><span>Copy</span></button>
+          <button id="copy" class="tool" aria-label="Copy"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg><span>Copy</span></button>
         </div>
         <div class="editor">
           <pre id="lines" aria-hidden="true"></pre>

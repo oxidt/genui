@@ -27,6 +27,7 @@ use serde_json::Value;
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum Example {
     Progress(stream::Job),
+    Compact { layout: String, data: Value },
     Composition { layout: Node<Show>, data: Value },
     View { show: Show, data: Value },
     Block(Block),
@@ -38,6 +39,9 @@ enum Example {
 async fn render(renderer: Renderer, input: &str) -> Result<String, String> {
     let card = match serde_json::from_str(input).map_err(|e| e.to_string())? {
         Example::Progress(job) => job.card(job.initial()?),
+        Example::Compact { layout, data } => {
+            PreviewCard::Composition(layout.parse::<Node<Show>>()?.bind(&data)?)
+        }
         Example::Composition { layout, data } => PreviewCard::Composition(layout.bind(&data)?),
         Example::View { show, data } => PreviewCard::View(view(&show, &data.to_string())?),
         Example::Block(block) => PreviewCard::Block(block),
@@ -152,6 +156,27 @@ mod tests {
                 assert!(html.contains(marker), "{name}: {html}");
             }
         }
+    }
+
+    #[tokio::test]
+    async fn compact_and_json_presets_render_identically() {
+        let examples: Value = serde_json::from_str(EXAMPLES).unwrap();
+        let json = &examples["composition"];
+        let mut compact = serde_json::json!({"compact":{
+            "layout": examples["compact"], "data": json["composition"]["data"]
+        }});
+        for dioxus in [false, true] {
+            let renderer = Renderer { dioxus };
+            assert_eq!(
+                render(renderer, &compact.to_string()).await.unwrap(),
+                render(renderer, &json.to_string()).await.unwrap()
+            );
+        }
+        compact["compact"]["layout"] = "Row {".into();
+        let error = render(Renderer::default(), &compact.to_string())
+            .await
+            .unwrap_err();
+        assert!(error.starts_with("Line 1, column 6:"));
     }
 
     #[tokio::test]

@@ -17,6 +17,52 @@ The host chooses the source result and enforces access. The request names
 fields. Every cell comes from the source. Use `Card::decode(&message.role,
 &message.card)` with BotHub client messages.
 
+## Compact layouts
+
+Open **Layout → Compact** in the gallery. Use **Data** to edit the result
+shared by the Compact and JSON drafts. Each draft keeps its own layout.
+The same Rust parser works with either renderer and adds no dependencies.
+Use a path dependency until this feature is released.
+
+```text
+Card("Weekly store report") {
+  Row {
+    Figures("Online", revenue) from "/online"
+    Figures("In store", revenue) from "/store"
+  }
+  Line("Daily orders", day, orders) from "/daily"
+}
+```
+
+Parse the model's text as one `Node<Show>`. Pass the result of the tool call
+separately. Parse errors include the line and column. Binding checks fields,
+chart values and row selections against the actual data.
+
+```rust
+use oxidt_genui::{composition::Node, view::Show};
+
+let layout: Node<Show> = r#"Line("Sales", day, total) from "/days""#.parse().unwrap();
+let data = serde_json::json!({"days":[{"day":"Mon","total":42}]});
+let report = layout.bind(&data).unwrap();
+```
+
+### Instructions for a model
+
+Return one layout without Markdown or commentary. Use only these components.
+
+- Group children inside `Card("Title") { ... }`, `Row { ... }`, `Stack { ... }`
+  or `Grid { ... }`. Separate children with whitespace. Use at most six levels
+  and 32 nodes including the root.
+- A view is `Table("Title", field, other_field)`, `Figures("Title", field)`,
+  `Bar("Title", label, number)`, `Line("Title", label, number)` or
+  `Compare("Title", name, field)`. Use one to six fields. Charts require
+  exactly two. Comparisons need at least two.
+- Name existing fields. Use `price/total` for nested fields or `"item name"`
+  for a key with spaces. Double quotes use JSON escapes.
+- Append `from "/items"` to select a JSON pointer. Omit it for the root.
+  For comparisons, optionally append `pick [0, 2]` to select two to four
+  rows by zero-based index. Never include data values or actions.
+
 ## Composing views
 
 Open **Layout** in the gallery to edit a weekly report. In an app, deserialize
@@ -178,7 +224,7 @@ From the repository root, run `cargo run --locked --manifest-path gallery/Cargo.
 and open [the gallery](http://127.0.0.1:3101). The gallery has its own Cargo
 workspace so applications only pull in the library.
 
-Edit the JSON to render a card locally. For charts, figures, tables and
+Edit the input to render a card locally. For charts, figures, tables and
 comparisons, `view.show` selects fields from `view.data`. Switch examples
 to compare drafts or reset the selected one. Reloading clears all edits.
 
