@@ -1,4 +1,33 @@
 {
+  "composition": {
+    "composition": {
+      "layout": {
+        "card": {
+          "title": "Weekly store report",
+          "children": [
+            {"row": [
+              {"view": {"kind": "figures", "title": "Online", "rows": "/online", "columns": ["revenue"]}},
+              {"view": {"kind": "figures", "title": "In store", "rows": "/store", "columns": ["revenue"]}}
+            ]},
+            {"view": {"kind": "line", "title": "Daily orders", "rows": "/daily", "columns": ["day", "orders"]}}
+          ]
+        }
+      },
+      "data": {
+        "online": {"revenue": "€12,480"},
+        "store": {"revenue": "€8,260"},
+        "daily": [
+          {"day": "Mon", "orders": 82},
+          {"day": "Tue", "orders": 123},
+          {"day": "Wed", "orders": 109},
+          {"day": "Thu", "orders": 156},
+          {"day": "Fri", "orders": 134},
+          {"day": "Sat", "orders": 208},
+          {"day": "Sun", "orders": 186}
+        ]
+      }
+    }
+  },
   "progress": {
     "progress": {
       "title": "Weekly report",

@@ -167,3 +167,42 @@ pub fn ViewCard(
         }
     }
 }
+
+/// Render a bound layout with the same formatting as standalone views.
+#[component]
+pub fn CompositionCard(
+    composition: crate::composition::Composition,
+    format_cell: Option<Callback<String, String>>,
+    translate: Option<Callback<String, String>>,
+) -> Element {
+    use crate::composition::{Composition, Node};
+    let (class, title, children) = match composition.0 {
+        Node::View(view) => return rsx! { ViewCard { view, format_cell, translate } },
+        Node::Card { title, children } => (
+            "grid min-w-0 gap-3 rounded-xl border border-base-300 bg-base-100 p-4",
+            Some(title),
+            children,
+        ),
+        Node::Row(children) => (
+            "flex min-w-0 flex-wrap gap-3 [&>*]:min-w-0 [&>*]:flex-[1_1_10rem]",
+            None,
+            children,
+        ),
+        Node::Stack(children) => ("flex min-w-0 flex-col gap-3", None, children),
+        Node::Grid(children) => (
+            "grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3",
+            None,
+            children,
+        ),
+    };
+    rsx! {
+        div { class,
+            if let Some(title) = title {
+                h3 { class: "font-semibold", "{title}" }
+            }
+            for child in children {
+                CompositionCard { composition: Composition(child), format_cell, translate }
+            }
+        }
+    }
+}

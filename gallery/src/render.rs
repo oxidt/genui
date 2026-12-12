@@ -2,6 +2,7 @@ use dioxus::prelude::*;
 use oxidt_genui::{
     Decision,
     blocks::Block,
+    composition::Composition,
     dioxus::*,
     form::{Form, Submission},
     live::Progress,
@@ -21,6 +22,7 @@ pub struct Renderer {
 pub enum PreviewCard {
     Progress(String, String, Progress),
     View(View),
+    Composition(Composition),
     Block(Block),
     Decision(Decision),
     Form(Form),
@@ -34,6 +36,9 @@ impl PreviewCard {
         const SUBMIT: &str = "Submit";
         if renderer.dioxus {
             return dioxus_ssr::render_element(match self {
+                Self::Composition(composition) => rsx! {
+                    CompositionCard { composition }
+                },
                 Self::View(view) => rsx! {
                     ViewCard { view }
                 },
@@ -63,6 +68,9 @@ impl PreviewCard {
         }
         let cx = Cx::new();
         let card = match self {
+            Self::Composition(composition) => {
+                composition_card(&cx, composition, str::to_owned, str::to_owned)
+            }
             Self::View(view) => view_card(&cx, view, str::to_owned, str::to_owned),
             Self::Block(block) => block_card(&cx, block, str::to_owned, str::to_owned, |_| ()),
             Self::Decision(decision) => decision_card(&cx, decision, Some(REPLY.into())),

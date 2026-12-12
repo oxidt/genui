@@ -258,3 +258,42 @@ pub fn connect_card<'a>(
         </section>
     })
 }
+
+/// Render a bound layout with the same formatting as standalone views.
+pub fn composition_card<'a>(
+    cx: &'a Cx,
+    composition: crate::composition::Composition,
+    cell: impl Fn(&str) -> String + Clone + Send + Sync + 'a,
+    translate: impl Fn(&str) -> String + Clone + Send + Sync + 'a,
+) -> Child<'a> {
+    use crate::composition::{Composition, Node};
+    let (class, title, children) = match composition.0 {
+        Node::View(view) => return view_card(cx, view, cell, translate),
+        Node::Card { title, children } => (
+            "grid min-w-0 gap-3 rounded-xl border border-base-300 bg-base-100 p-4",
+            Some(title),
+            children,
+        ),
+        Node::Row(children) => (
+            "flex min-w-0 flex-wrap gap-3 [&>*]:min-w-0 [&>*]:flex-[1_1_10rem]",
+            None,
+            children,
+        ),
+        Node::Stack(children) => ("flex min-w-0 flex-col gap-3", None, children),
+        Node::Grid(children) => (
+            "grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3",
+            None,
+            children,
+        ),
+    };
+    Child::new(view! {
+        <div class=(class)>
+            if let Some(title) = &title {
+                <h3 class="font-semibold">(title)</h3>
+            }
+            for child in children {
+                (composition_card(cx, Composition(child), cell.clone(), translate.clone()))
+            }
+        </div>
+    })
+}

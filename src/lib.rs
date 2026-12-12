@@ -1,5 +1,6 @@
 //! Views built from JSON data and list cards supplied by the application.
 pub mod blocks;
+pub mod composition;
 mod decision;
 #[cfg(feature = "dioxus")]
 pub mod dioxus;

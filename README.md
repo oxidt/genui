@@ -17,6 +17,44 @@ The host chooses the source result and enforces access. The request names
 fields. Every cell comes from the source. Use `Card::decode(&message.role,
 &message.card)` with BotHub client messages.
 
+## Composing views
+
+Open **Layout** in the gallery to edit a weekly report. In an app, deserialize
+only the layout from the model. Bind it to one result that the host has
+authorized for display. Each view reads fields from that result using the
+same `rows`, `columns` and optional `pick` as a standalone view.
+
+```rust
+use oxidt_genui::{composition::Node, view::Show};
+use serde_json::json;
+
+let layout: Node<Show> = serde_json::from_value(json!({
+    "card": {
+        "title": "Weekly report",
+        "children": [
+            {"view": {"kind":"figures", "title":"Store", "columns":["revenue"]}},
+            {"view": {"kind":"line", "title":"Orders", "rows":"/daily",
+                      "columns":["day","orders"]}}
+        ]
+    }
+})).unwrap();
+let result = json!({"revenue":"€540", "daily":[
+    {"day":"Mon","orders":8}, {"day":"Tue","orders":12}
+]});
+let report = layout.bind(&result).unwrap();
+```
+
+Use `topcoat::composition_card(cx, report, str::to_owned, str::to_owned)`
+or `rsx! { CompositionCard { composition: report } }` with the Dioxus feature.
+
+- `card` groups children under a plain title of up to 80 characters.
+- `{"row":[...]}` wraps items horizontally, `{"stack":[...]}` stacks them
+  vertically and `{"grid":[...]}` keeps columns aligned across rows.
+- Every group needs a child. The whole layout allows 32 nodes and six
+  levels, counting the root. A missing field rejects the whole layout.
+- Only data views can be leaves. Forms, decisions and connections stay
+  separate and under host control.
+
 ## Topcoat
 
 Enable the `topcoat` feature and include the Oxidt UI theme. In the app build

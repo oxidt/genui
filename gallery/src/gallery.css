@@ -41,9 +41,9 @@ nav button, .tool {
   font-size: 13px; font-weight: 500; gap: 8px; justify-content: center;
   cursor: pointer; border-radius: 8px; height: 34px; padding: 0 9px;
 }
-nav button { padding: 0 8px; gap: 6px; height: 38px; border: 1px solid var(--rule); }
+nav button { padding: 0 6px; gap: 4px; height: 38px; border: 1px solid var(--rule); }
 @media (901px <= width < 1320px) {
-  nav { display: grid; grid-template-columns: repeat(6, 1fr); }
+  nav { display: grid; grid-template-columns: repeat(7, 1fr); }
 }
 .tool:hover, nav button[aria-pressed=false]:hover { background: var(--wash); color: var(--ink); }
 nav [aria-pressed=true] { color: var(--paper); background: var(--ink); border-color: var(--ink); }

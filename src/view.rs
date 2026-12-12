@@ -105,9 +105,13 @@ pub(crate) fn project_row(show: &Show, item: &Value) -> Result<Vec<String>, &'st
 
 /// Build the view `show` asks for from the JSON text `source`.
 pub fn view(show: &Show, source: &str) -> Result<View, &'static str> {
+    let document: Value = serde_json::from_str(source).map_err(|_| "The result is not JSON")?;
+    project(show, &document)
+}
+
+pub(crate) fn project(show: &Show, document: &Value) -> Result<View, &'static str> {
     let mut result = empty_view(show)?;
     let kind = show.kind.as_str();
-    let document: Value = serde_json::from_str(source).map_err(|_| "The result is not JSON")?;
     let found = document
         .pointer(&show.rows)
         .ok_or("rows does not point at anything in the result")?;
