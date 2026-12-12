@@ -116,3 +116,18 @@ fn rejects_bad_data_and_oversized_deltas() {
     assert!(live.finish().is_err());
     assert!(LiveLayout::new(source()).push(&" ".repeat(65537)).is_err());
 }
+
+#[test]
+fn transport_carries_only_resolved_views() {
+    let source = json!({"orders":[{"total":7,"unselected":"omitted"}]});
+    let layout = r#"Row { Figures("Sales", total) from "/orders" }"#
+        .parse::<Node<Show>>().unwrap().bind(&source).unwrap();
+    let wire = serde_json::to_value(&layout).unwrap();
+    assert_eq!(wire["row"][0]["view"]["rows"], json!([["7"]]));
+    assert!(!wire.to_string().contains("omitted"));
+    let fields = json!({"layout":wire});
+    assert_eq!(
+        oxidt_genui::Card::decode("layout", fields.as_object().unwrap()),
+        Some(oxidt_genui::Card::Layout(layout))
+    );
+}

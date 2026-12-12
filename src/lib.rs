@@ -22,6 +22,7 @@ use serde_json::{Map, Value};
 #[derive(Debug, Clone, PartialEq)]
 pub enum Card {
     View(view::View),
+    Layout(composition::Composition),
     Block(blocks::Block),
     Decision(Decision),
 }
@@ -31,6 +32,9 @@ impl Card {
         let payload = fields.get(role)?;
         match role {
             "decision" => Decision::decode(payload).map(Self::Decision),
+            "layout" => composition::Composition::deserialize(payload)
+                .ok()
+                .map(Self::Layout),
             "view" => view::View::deserialize(payload).ok().map(Self::View),
             "block" => blocks::Block::deserialize(payload).ok().map(Self::Block),
             _ => None,

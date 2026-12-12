@@ -17,6 +17,12 @@ The host chooses the source result and enforces access. The request names
 fields. Every cell comes from the source. Use `Card::decode(&message.role,
 &message.card)` with BotHub client messages.
 
+BotHub sends a resolved layout as `turn.draft_layout` during generation.
+Replace the previous preview on each turn update. Clear it when absent or
+when the turn ends. The final message decodes as `Card::Layout(report)`.
+Only deserialize snapshots from the trusted host. Model input must go
+through `Node<Show>` and data binding.
+
 ## Compact layouts
 
 Open **Layout → Compact** in the gallery. Use **Data** to edit the result

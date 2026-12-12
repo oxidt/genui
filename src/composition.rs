@@ -3,12 +3,12 @@ mod compact;
 pub use compact::LiveLayout;
 
 use crate::view::{Show, View, project};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// Parse compact text with `str::parse` or deserialize JSON as `Node<Show>`.
 /// Binding it replaces requests with views.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Node<T> {
     Card { title: String, children: Vec<Self> },
@@ -32,7 +32,10 @@ impl<T> Node<T> {
 }
 
 /// A layout with every visible field resolved from the host's data.
-#[derive(Clone, Debug, PartialEq)]
+/// Deserialize only snapshots from the trusted host. Parse model output as
+/// `Node<Show>` and bind it to the authorized source instead.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(transparent)]
 pub struct Composition(pub(crate) Node<View>);
 
 impl Composition {
