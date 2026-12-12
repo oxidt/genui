@@ -17,7 +17,17 @@ header strong { font-weight: 700; }
   stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
 }
 header svg.logo { width: 29px; height: 29px; margin-right: 9px; }
-#theme { margin-left: auto; border: 1px solid var(--rule); height: 36px; width: 36px; }
+.renderers { margin-left: auto; display: flex; padding: 3px; border-radius: 9px; background: var(--wash); }
+.renderers .tool { height: 30px; border-radius: 6px; color: var(--muted); }
+.renderers [aria-pressed=true] { color: var(--ink); background: var(--paper); box-shadow: 0 1px 4px #0002; }
+#theme { margin-left: 12px; border: 1px solid var(--rule); height: 36px; width: 36px; }
+@media (max-width: 425px) {
+  header svg.logo { display: none; }
+  header .wrap { font-size: 15px; }
+  .slash { margin: 0 6px; }
+  .renderers .tool { font-size: 12px; padding: 0 7px; }
+  #theme { margin-left: 6px; }
+}
 #theme[aria-pressed=false] svg:last-child, #theme[aria-pressed=true] svg:first-child { display: none; }
 h1 {
   margin: clamp(26px, 5vh, 60px) 0 9px;

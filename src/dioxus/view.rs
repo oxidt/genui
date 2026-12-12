@@ -1,0 +1,169 @@
+use super::format_with;
+use crate::{icons, layout, view::View};
+use ::dioxus::prelude::*;
+
+/// A static view or the current snapshot of a live view.
+#[component]
+pub fn ViewCard(
+    mut view: View,
+    format_cell: Option<Callback<String, String>>,
+    translate: Option<Callback<String, String>>,
+) -> Element {
+    let (values, most) = layout::prepare(&mut view);
+    let cell = |text: &str| format_with(format_cell, text);
+    let content = match view.kind.as_str() {
+        "figures" => rsx! {
+            dl { class: "flex flex-wrap gap-x-8 gap-y-3",
+                for (i, column) in view.columns.iter().enumerate() {
+                    div {
+                        dd { class: "flex items-center gap-1.5 text-2xl font-semibold",
+                            if let Some(body) = view.icons.get(i).and_then(|name| icons::figure(name)) {
+                                // Only static Lucide paths from the crate's allowlist.
+                                svg {
+                                    class: "text-base-content/50",
+                                    width: "18",
+                                    height: "18",
+                                    view_box: "0 0 24 24",
+                                    fill: "none",
+                                    stroke: "currentColor",
+                                    stroke_width: "2",
+                                    stroke_linecap: "round",
+                                    stroke_linejoin: "round",
+                                    "aria-hidden": "true",
+                                    dangerous_inner_html: body,
+                                }
+                            }
+                            {cell(&view.rows[0][i])}
+                        }
+                        dt { class: "text-xs text-base-content/60", "{column}" }
+                    }
+                }
+            }
+        },
+        "compare" => rsx! {
+            div { class: "overflow-x-auto",
+                table { class: "table table-sm",
+                    thead {
+                        tr {
+                            td {}
+                            for row in &view.rows {
+                                th { class: "font-semibold", {cell(&row[0])} }
+                            }
+                        }
+                    }
+                    tbody {
+                        for (i, column) in view.columns.iter().enumerate().skip(1) {
+                            tr {
+                                th { class: "font-normal text-base-content/60", "{column}" }
+                                for row in &view.rows {
+                                    td { {cell(&row[i])} }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "bar" => rsx! {
+            p { class: "mb-2 text-xs text-base-content/60", "{view.columns[1]}" }
+            ul { class: "space-y-1.5",
+                for (row, value) in view.rows.iter().zip(values) {
+                    li {
+                        class: "grid grid-cols-[minmax(0,8rem)_1fr_auto] items-center gap-3",
+                        title: format!("{}: {}", cell(&row[0]), row[1]),
+                        span { class: "truncate text-base-content/70", {cell(&row[0])} }
+                        span { class: "h-2.5",
+                            span {
+                                class: if value < 0.0 { "block h-full rounded-r bg-error/70" } else { "block h-full rounded-r bg-base-content/70" },
+                                style: layout::bar_width(value, most),
+                            }
+                        }
+                        span { class: "tabular-nums", "{row[1]}" }
+                    }
+                }
+            }
+        },
+        "line" => {
+            let (points, dots) = layout::line_points(&values);
+            let label = |row: &[String]| format!("{}: {}", cell(&row[0]), row[1]);
+            rsx! {
+                p { class: "mb-2 text-xs text-base-content/60", "{view.columns[1]}" }
+                svg {
+                    view_box: "0 0 320 108",
+                    class: "w-full",
+                    role: "img",
+                    "aria-label": "{view.title}",
+                    line {
+                        x1: 8,
+                        x2: 312,
+                        y1: 100,
+                        y2: 100,
+                        stroke: "currentColor",
+                        stroke_opacity: "0.15",
+                    }
+                    polyline {
+                        points,
+                        fill: "none",
+                        stroke: "currentColor",
+                        stroke_width: "2",
+                        stroke_linejoin: "round",
+                        stroke_linecap: "round",
+                    }
+                    for (row, (x, y)) in view.rows.iter().zip(dots) {
+                        circle {
+                            cx: "{x:.1}",
+                            cy: "{y:.1}",
+                            r: 4,
+                            fill: "currentColor",
+                            stroke: "var(--color-base-100)",
+                            stroke_width: "2",
+                            title { {label(row)} }
+                        }
+                    }
+                }
+                p { class: "mt-1 flex justify-between text-xs text-base-content/60",
+                    span { {label(&view.rows[0])} }
+                    if let Some(last) = view.rows.last() {
+                        span { {label(last)} }
+                    }
+                }
+            }
+        }
+        _ => rsx! {
+            div { class: "overflow-x-auto",
+                table { class: "table table-sm",
+                    thead {
+                        tr {
+                            for column in &view.columns {
+                                th { "{column}" }
+                            }
+                        }
+                    }
+                    tbody {
+                        for row in &view.rows {
+                            tr {
+                                for text in row {
+                                    td { {cell(text)} }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    };
+    rsx! {
+        figure { class: "max-w-xl rounded-xl border border-base-300 bg-base-100 p-4 text-sm",
+            figcaption { class: "mb-3 font-medium", "{view.title}" }
+            {content}
+            if view.more > 0 {
+                p { class: "mt-2 text-xs text-base-content/60",
+                    {
+                        format_with(translate, "{count} more not shown")
+                            .replace("{count}", &view.more.to_string())
+                    }
+                }
+            }
+        }
+    }
+}

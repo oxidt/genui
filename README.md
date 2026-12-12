@@ -39,6 +39,37 @@ to the CSS passed to Tailwind. Watch that directory for changes.
 
 Run `cargo test` and `cargo test --all-features` to check both builds.
 
+## Dioxus
+
+Enable `dioxus` to use the RSX components with Dioxus 0.7. The host chooses
+its platform. For this unreleased feature, use a local path dependency on
+this checkout. Include the Oxidt UI theme and scan the Rust sources under
+`DEP_OXIDT_GENUI_DIOXUS` in your Tailwind build.
+
+```rust
+use dioxus::prelude::*;
+use oxidt_genui::{Decision, dioxus::DecisionCard};
+
+#[component]
+fn Question(decision: Decision) -> Element {
+    let mut reply = use_signal(String::new);
+    rsx! {
+        DecisionCard { decision, on_reply: move |text| reply.set(text) }
+        output { "{reply}" }
+    }
+}
+```
+
+- Pass a `View` or `live.view().clone()` to `ViewCard`. Use `ProgressCard` for
+  job counts, `BlockCard` for grouped lists and `ConnectCard` for a host-reported
+  missing service. List actions require a host-supplied `render_action`.
+- `DecisionCard` passes the visible label to `on_reply`. For a native POST,
+  pass only `reply_label`. Omit both props for history.
+- `FormCard` with `on_submit` validates the fields and emits a `Submission`.
+  Render it with `SubmissionCard`. Give each new question its own component
+  key. Without a callback, place the fields inside your own POST form.
+  Always validate against the saved definition on the server before acting.
+
 ## Input cards
 
 The host can ask for dates, multiple choices and whole numbers in one
@@ -112,6 +143,11 @@ workspace so applications only pull in the library.
 Edit the JSON to render a card locally. For charts, figures, tables and
 comparisons, `view.show` selects fields from `view.data`. Switch examples
 to compare drafts or reset the selected one. Reloading clears all edits.
+
+Use the **Topcoat** and **Dioxus** buttons to compare server-rendered HTML
+from the same draft. Switching renderers cancels the current stream and
+resets the preview. The gallery handles interactions with its existing
+JavaScript and Rust endpoints.
 
 Choose **Progress → Start** or **Stream** on a table, bar chart or line chart.
 The local server replays the editor data over one newline-delimited JSON

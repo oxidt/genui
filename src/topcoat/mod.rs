@@ -1,12 +1,13 @@
 //! Topcoat views. Apps supply their own translations, date formatting and actions.
 mod form;
 pub use form::{form_card, submission_card};
-mod icons;
 mod list;
 pub use list::block_card;
 
+use crate::icons;
+use crate::layout::{bar_width, connection, line_points, prepare};
 use crate::live::Progress;
-use crate::view::{View as Shown, number};
+use crate::view::View as Shown;
 use ::topcoat::{
     context::Cx,
     view::{Child, Unescaped, view},
@@ -47,38 +48,17 @@ pub fn progress_card(cx: &Cx, title: String, detail: String, progress: Progress)
     })
 }
 
-fn bar_width(value: f64, most: f64) -> String {
-    let fraction = if most > 0.0 { value.abs() / most } else { 0.0 };
-    format!("width: {:.1}%", fraction * 100.0)
-}
-
 /// A line chart as SVG: one line, a dot per value that names it on hover.
 /// Only numbers and escaped text go into the markup.
 fn line_chart(view: &Shown, values: &[f64], cell: &impl Fn(&str) -> String) -> Unescaped<String> {
-    let low = values.iter().copied().fold(f64::INFINITY, f64::min);
-    let high = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-    let span = if high > low { high - low } else { 1.0 };
-    let step = if values.len() > 1 {
-        304.0 / (values.len() - 1) as f64
-    } else {
-        0.0
-    };
-    let at = |index: usize, value: f64| {
-        (
-            8.0 + step * index as f64,
-            100.0 - (value - low) / span * 88.0,
-        )
-    };
     let escape = |text: &str| {
         text.replace('&', "&amp;")
             .replace('<', "&lt;")
             .replace('>', "&gt;")
     };
-    let mut points = String::new();
+    let (points, positions) = line_points(values);
     let mut dots = String::new();
-    for (index, (row, value)) in view.rows.iter().zip(values).enumerate() {
-        let (x, y) = at(index, *value);
-        points.push_str(&format!("{x:.1},{y:.1} "));
+    for (row, (x, y)) in view.rows.iter().zip(positions) {
         dots.push_str(&format!(
             "<circle cx=\"{x:.1}\" cy=\"{y:.1}\" r=\"4\" fill=\"currentColor\" stroke=\"var(--color-base-100)\" stroke-width=\"2\"><title>{}: {}</title></circle>",
             escape(&cell(&row[0])),
@@ -98,24 +78,7 @@ pub fn view_card<'a>(
     cell: impl Fn(&str) -> String + Send + Sync + 'a,
     translate: impl Fn(&str) -> String,
 ) -> Child<'a> {
-    let width = view.columns.len();
-    let mut values = Vec::new();
-    let fits = !view.rows.is_empty()
-        && view.rows.iter().all(|row| row.len() == width)
-        && match view.kind.as_str() {
-            "figures" => view.rows.len() == 1,
-            "compare" => width >= 2 && (2..=4).contains(&view.rows.len()),
-            "line" | "bar" if width == 2 => {
-                values = view.rows.iter().filter_map(|row| number(&row[1])).collect();
-                values.len() == view.rows.len()
-            }
-            "table" => true,
-            _ => false,
-        };
-    if !fits {
-        view.kind = "table".into();
-    }
-    let most = values.iter().map(|n| n.abs()).fold(0.0, f64::max);
+    let (values, most) = prepare(&mut view);
     let more = (view.more > 0)
         .then(|| translate("{count} more not shown").replace("{count}", &view.more.to_string()));
     let figure_icons: Vec<Option<&'static str>> =
@@ -279,12 +242,10 @@ pub fn connect_card<'a>(
     chat: &str,
     translate: impl Fn(&str) -> String,
 ) -> Child<'a> {
-    let title = match service {
-        "mail" => translate("Connect your mailbox"),
-        "calendar" => translate("Connect your calendar"),
-        _ => return Child::default(),
+    let Some((title, href)) = connection(service, chat) else {
+        return Child::default();
     };
-    let href = format!("/connections?add={service}&account=new&chat={chat}#guide");
+    let title = translate(title);
     let note = translate("Enter your login in Connections. Your password stays out of chat.");
     let button = translate("Open Connections");
     Child::new(view! {

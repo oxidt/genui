@@ -1,5 +1,6 @@
 //! Lucide icons for key figures, inlined as SVG (ISC licence).
 
+#[cfg(feature = "topcoat")]
 use topcoat::view::Unescaped;
 
 const fn svg(body: &'static str) -> &'static str {
@@ -66,6 +67,7 @@ pub(super) fn figure(name: &str) -> Option<&'static str> {
 }
 
 /// An inline, decorative (`aria-hidden`) icon.
+#[cfg(feature = "topcoat")]
 pub(super) fn icon(body: &'static str, size: u32) -> Unescaped<String> {
     Unescaped::new_unchecked(format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{body}</svg>"#

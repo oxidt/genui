@@ -1,7 +1,13 @@
 //! Views built from JSON data and list cards supplied by the application.
 pub mod blocks;
 mod decision;
+#[cfg(feature = "dioxus")]
+pub mod dioxus;
 pub mod form;
+#[cfg(any(feature = "topcoat", feature = "dioxus"))]
+mod icons;
+#[cfg(any(feature = "topcoat", feature = "dioxus"))]
+mod layout;
 pub mod live;
 pub use decision::Decision;
 #[cfg(feature = "topcoat")]

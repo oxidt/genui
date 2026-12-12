@@ -1,4 +1,8 @@
+mod render;
 mod stream;
+
+use axum::extract::Query;
+use render::{PreviewCard, Renderer};
 
 use axum::{
     Json, Router,
@@ -10,13 +14,11 @@ use oxidt_genui::{
     Decision,
     blocks::Block,
     form::Form,
-    topcoat::{block_card, connect_card, decision_card, form_card, submission_card, view_card},
     view::{Show, view},
 };
 use oxidt_ui as _;
 use serde::Deserialize;
 use serde_json::Value;
-use topcoat::{context::Cx, view::ViewExt};
 
 // Only the gallery understands this envelope. Views start with a request and
 // source data, and a connection is always a separate host-side preview.
@@ -31,29 +33,23 @@ enum Example {
     Connection { service: String },
 }
 
-async fn render(input: &str) -> Result<String, String> {
-    let cx = Cx::new();
+async fn render(renderer: Renderer, input: &str) -> Result<String, String> {
     let card = match serde_json::from_str(input).map_err(|e| e.to_string())? {
-        Example::Progress(job) => job.card(&cx, job.initial()?),
-        Example::View { show, data } => {
-            let shown = view(&show, &data.to_string())?;
-            view_card(&cx, shown, str::to_owned, str::to_owned)
+        Example::Progress(job) => job.card(job.initial()?),
+        Example::View { show, data } => PreviewCard::View(view(&show, &data.to_string())?),
+        Example::Block(block) => PreviewCard::Block(block),
+        Example::Decision { title, choices } => {
+            PreviewCard::Decision(Decision::new(title, choices)?)
         }
-        Example::Block(block) => block_card(&cx, block, str::to_owned, str::to_owned, |_| ()),
-        Example::Decision { title, choices } => decision_card(
-            &cx,
-            Decision::new(title, choices)?,
-            Some("Choose a reply".into()),
-        ),
-        Example::Form(form) => form_card(&cx, form, "Submit".into()),
+        Example::Form(form) => PreviewCard::Form(form),
         Example::Connection { service } => {
             if !matches!(service.as_str(), "mail" | "calendar") {
                 return Err("Choose mail or calendar".into());
             }
-            connect_card(&cx, &service, "main", str::to_owned)
+            PreviewCard::Connection(service)
         }
     };
-    Ok(card.single().await.unwrap().render(&cx))
+    Ok(card.render(renderer).await)
 }
 
 const EXAMPLES: &str = include_str!("examples.json");
@@ -65,18 +61,16 @@ struct Preview {
     pairs: Vec<(String, String)>,
 }
 
-async fn submit(Json(preview): Json<Preview>) -> Result<Json<Value>, (StatusCode, String)> {
+async fn submit(
+    Query(renderer): Query<Renderer>,
+    Json(preview): Json<Preview>,
+) -> Result<Json<Value>, (StatusCode, String)> {
     let reply = preview
         .form
         .submit(&preview.pairs)
         .map_err(|error| (StatusCode::UNPROCESSABLE_ENTITY, error))?;
-    let cx = Cx::new();
     let answers = serde_json::json!(reply.answers);
-    let html = submission_card(&cx, reply)
-        .single()
-        .await
-        .unwrap()
-        .render(&cx);
+    let html = PreviewCard::Submission(reply).render(renderer).await;
     Ok(Json(serde_json::json!({"html":html,"answers":answers})))
 }
 
@@ -111,8 +105,8 @@ async fn main() {
         )
         .route(
             "/preview",
-            post(async |body: String| {
-                render(&body)
+            post(async |Query(renderer): Query<Renderer>, body: String| {
+                render(renderer, &body)
                     .await
                     .map(Html)
                     .map_err(|e| (StatusCode::UNPROCESSABLE_ENTITY, e))
@@ -147,8 +141,12 @@ mod tests {
             ("form", "type=\"range\""),
             ("connection", "/connections?"),
         ] {
-            let html = render(&examples[name].to_string()).await.unwrap();
-            assert!(html.contains(marker), "{name}");
+            for dioxus in [false, true] {
+                let html = render(Renderer { dioxus }, &examples[name].to_string())
+                    .await
+                    .unwrap();
+                assert!(html.contains(marker), "{name}: {html}");
+            }
         }
     }
 
@@ -161,21 +159,28 @@ mod tests {
             pairs: vec![],
         };
         assert_eq!(
-            submit(Json(preview)).await.unwrap_err().0,
+            submit(Query(Renderer::default()), Json(preview))
+                .await
+                .unwrap_err()
+                .0,
             StatusCode::UNPROCESSABLE_ENTITY
         );
-        let preview: Preview = serde_json::from_value(serde_json::json!({
-            "form": examples["multi"]["form"],
-            "pairs": [["field_0", "Weather"], ["field_0", "Tasks"]]
-        }))
-        .unwrap();
-        let Json(reply) = submit(Json(preview)).await.unwrap();
-        assert_eq!(
-            reply["answers"][0]["value"],
-            serde_json::json!(["Weather", "Tasks"])
-        );
-        let html = reply["html"].as_str().unwrap();
-        assert!(html.contains("Weather, Tasks") && !html.contains("<input"));
+        for dioxus in [false, true] {
+            let preview: Preview = serde_json::from_value(serde_json::json!({
+                "form": examples["multi"]["form"],
+                "pairs": [["field_0", "Weather"], ["field_0", "Tasks"]]
+            }))
+            .unwrap();
+            let Json(reply) = submit(Query(Renderer { dioxus }), Json(preview))
+                .await
+                .unwrap();
+            assert_eq!(
+                reply["answers"][0]["value"],
+                serde_json::json!(["Weather", "Tasks"])
+            );
+            let html = reply["html"].as_str().unwrap();
+            assert!(html.contains("Weather, Tasks") && !html.contains("<input"));
+        }
     }
 
     #[tokio::test]
@@ -186,11 +191,19 @@ mod tests {
             r#"{"connection":{"service":"calendar","url":"https://example.org"}}"#,
             r#"{"view":{"show":{"kind":"line","title":"T","columns":["x","y"]},"data":[{"x":1,"y":"abc"}]}}"#,
         ] {
-            assert!(render(invalid).await.is_err());
+            assert!(render(Renderer::default(), invalid).await.is_err());
         }
-        let html = render(r#"{"decision":{"title":"<b>Pick</b>","choices":["A","B"]}}"#)
+        for (dioxus, escaped) in [
+            (false, "&lt;b&gt;Pick&lt;/b&gt;"),
+            (true, "&#60;b&#62;Pick&#60;/b&#62;"),
+        ] {
+            let html = render(
+                Renderer { dioxus },
+                r#"{"decision":{"title":"<b>Pick</b>","choices":["A","B"]}}"#,
+            )
             .await
             .unwrap();
-        assert!(html.contains("&lt;b&gt;Pick&lt;/b&gt;"));
+            assert!(html.contains(escaped) && !html.contains("<b>"));
+        }
     }
 }

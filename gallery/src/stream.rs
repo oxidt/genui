@@ -1,17 +1,16 @@
 //! Replay the editor's sample data one result at a time. Dropping the
 //! response drops the timer and the remaining rows along with it.
-use super::Example;
+use super::{Example, PreviewCard, Renderer};
+use axum::extract::Query;
 use axum::{body::Body, http::StatusCode, response::IntoResponse};
 use futures_util::stream;
 use oxidt_genui::{
     live::{LiveView, Progress},
-    topcoat::{progress_card, view_card},
     view::MAX_ROWS,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{convert::Infallible, time::Duration};
-use topcoat::{context::Cx, view::ViewExt};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -35,12 +34,12 @@ impl Job {
         Progress::new(0, self.steps.len())
     }
 
-    pub fn card<'a>(&self, cx: &'a Cx, progress: Progress) -> topcoat::view::Child<'a> {
+    pub fn card(&self, progress: Progress) -> PreviewCard {
         let detail = match progress.done() {
             0 => "Ready to start".to_string(),
             n => self.steps[n - 1].clone(),
         };
-        progress_card(cx, self.title.clone(), detail, progress)
+        PreviewCard::Progress(self.title.clone(), detail, progress)
     }
 }
 
@@ -70,38 +69,41 @@ impl Run {
         }
     }
 
-    async fn frame(&mut self, index: usize) -> Result<(Progress, String), &'static str> {
-        let cx = Cx::new();
+    async fn frame(
+        &mut self,
+        renderer: Renderer,
+        index: usize,
+    ) -> Result<(Progress, String), &'static str> {
         let (progress, card) = match self {
             Self::Job(job) => {
                 let progress = Progress::new(index + 1, job.steps.len())?;
-                (progress, job.card(&cx, progress))
+                (progress, job.card(progress))
             }
             Self::Rows(view, rows) => {
                 view.push(&rows[index])?;
-                (
-                    view.progress(),
-                    view_card(&cx, view.view().clone(), str::to_owned, str::to_owned),
-                )
+                (view.progress(), PreviewCard::View(view.view().clone()))
             }
         };
-        let html = card.single().await.unwrap().render(&cx);
+        let html = card.render(renderer).await;
         Ok((progress, html))
     }
 }
 
-pub async fn stream(body: String) -> Result<impl IntoResponse, (StatusCode, String)> {
+pub async fn stream(
+    Query(renderer): Query<Renderer>,
+    body: String,
+) -> Result<impl IntoResponse, (StatusCode, String)> {
     let run = serde_json::from_str(&body)
         .map_err(|e| e.to_string())
         .and_then(|example| Run::new(example).map_err(String::from))
         .map_err(|error| (StatusCode::UNPROCESSABLE_ENTITY, error))?;
 
-    let frames = stream::unfold(Some((run, 0)), |state| async move {
+    let frames = stream::unfold(Some((run, 0)), move |state| async move {
         let (mut run, index) = state?;
         if index > 0 {
             tokio::time::sleep(Duration::from_millis(900)).await;
         }
-        let (message, next) = match run.frame(index).await {
+        let (message, next) = match run.frame(renderer, index).await {
             Ok((progress, html)) => (
                 json!({"html": html, "progress": progress}),
                 (!progress.complete()).then_some((run, index + 1)),
@@ -127,22 +129,31 @@ mod tests {
             "data":{"hits":[{"name":"First"},{"name":"Second"}]}
         }})
         .to_string();
-        let response = stream(body.clone()).await.unwrap().into_response();
-        assert_eq!(response.headers()["content-type"], "application/x-ndjson");
-        let bytes = axum::body::to_bytes(response.into_body(), 32_768)
-            .await
-            .unwrap();
-        let frames: Vec<Value> = std::str::from_utf8(&bytes)
-            .unwrap()
-            .lines()
-            .map(|line| serde_json::from_str(line).unwrap())
-            .collect();
-        assert_eq!(frames.len(), 2);
-        assert_eq!(frames[0]["progress"], json!({"done":1, "total":2}));
-        let first = frames[0]["html"].as_str().unwrap();
-        assert!(first.contains("First") && !first.contains("Second"));
-        assert_eq!(frames[1]["progress"], json!({"done":2, "total":2}));
-        assert_eq!(frames[1]["html"], crate::render(&body).await.unwrap());
+        for dioxus in [false, true] {
+            let renderer = Renderer { dioxus };
+            let response = stream(Query(renderer), body.clone())
+                .await
+                .unwrap()
+                .into_response();
+            assert_eq!(response.headers()["content-type"], "application/x-ndjson");
+            let bytes = axum::body::to_bytes(response.into_body(), 32_768)
+                .await
+                .unwrap();
+            let frames: Vec<Value> = std::str::from_utf8(&bytes)
+                .unwrap()
+                .lines()
+                .map(|line| serde_json::from_str(line).unwrap())
+                .collect();
+            assert_eq!(frames.len(), 2);
+            assert_eq!(frames[0]["progress"], json!({"done":1, "total":2}));
+            let first = frames[0]["html"].as_str().unwrap();
+            assert!(first.contains("First") && !first.contains("Second"));
+            assert_eq!(frames[1]["progress"], json!({"done":2, "total":2}));
+            assert_eq!(
+                frames[1]["html"],
+                crate::render(renderer, &body).await.unwrap()
+            );
+        }
     }
 
     #[tokio::test]
@@ -152,7 +163,11 @@ mod tests {
             json!({"progress":{"title":"Job", "steps":[" "]}}),
             json!({"connection":{"service":"mail"}}),
         ] {
-            assert!(stream(body.to_string()).await.is_err());
+            assert!(
+                stream(Query(Renderer::default()), body.to_string())
+                    .await
+                    .is_err()
+            );
         }
     }
 }

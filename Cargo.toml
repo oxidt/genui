@@ -3,15 +3,17 @@ name = "oxidt-genui"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-description = "Typed, data-backed views and list cards with optional Topcoat rendering"
+description = "Typed, data-backed cards with optional Topcoat and Dioxus rendering"
 links = "oxidt_genui"
 repository = "https://ci.oxidt.com/repos/hauju/oxidt-genui"
 publish = ["oxidt", "tohau"]
 
 [features]
+dioxus = ["dep:dioxus"]
 topcoat = ["dep:topcoat"]
 
 [dependencies]
+dioxus = { version = "0.7", default-features = false, features = ["macro", "html", "signals", "hooks"], optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 topcoat = { version = "=0.12.1", default-features = false, features = ["view"], optional = true }

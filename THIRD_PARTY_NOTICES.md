@@ -1,6 +1,6 @@
 # Lucide icons
 
-`src/topcoat/icons.rs` contains inline SVG paths from [Lucide](https://github.com/lucide-icons/lucide).
+`src/icons.rs` contains inline SVG paths from [Lucide](https://github.com/lucide-icons/lucide).
 
 ISC License
 

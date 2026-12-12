@@ -3,6 +3,17 @@ const editor = $('editor');
 const card = $('card');
 const streamButton = $('stream');
 let activeStream;
+let renderer = 'topcoat';
+const endpoint = path => path + '?dioxus=' + (renderer === 'dioxus');
+for (const name of ['topcoat', 'dioxus']) {
+  $(name).onclick = () => {
+    if (name === renderer) return;
+    $(renderer).setAttribute('aria-pressed', false);
+    renderer = name;
+    $(name).setAttribute('aria-pressed', true);
+    update();
+  };
+}
 const tabs = document.querySelectorAll('[data-card]');
 const drafts = {};
 let examples, current, timer, copyTimer, revision = 0;
@@ -52,7 +63,7 @@ function update(delay = 0) {
   status('Rendering…');
   timer = setTimeout(async () => {
     try {
-      const response = await fetch('/preview', {method: 'POST', body: editor.value});
+      const response = await fetch(endpoint('/preview'), {method: 'POST', body: editor.value});
       const text = await response.text();
       if (id !== revision) return;
       if (!response.ok) throw new Error(text);
@@ -105,7 +116,7 @@ streamButton.onclick = async () => {
   state.textContent = 'Starting…';
   let count = '';
   try {
-    const response = await fetch('/stream', {
+    const response = await fetch(endpoint('/stream'), {
       method: 'POST', body: editor.value, signal: controller.signal,
     });
     if (!response.ok) throw new Error(await response.text());
@@ -194,7 +205,7 @@ card.onsubmit = async event => {
   const pairs = [...new FormData(card)];
   card.inert = true;
   try {
-    const response = await fetch('/submit', {
+    const response = await fetch(endpoint('/submit'), {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({form: JSON.parse(editor.value).form, pairs}),
