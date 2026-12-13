@@ -410,3 +410,8 @@ agent-browser --session genui-test open http://127.0.0.1:3101/
 agent-browser --session genui-test eval --stdin < gallery/tests/cards.js
 agent-browser --session genui-test close
 ```
+
+Run `bun gallery/tests/visual.js` with the gallery open locally and
+`agent-browser` installed. It exercises keyboard navigation and compares both
+renderers at 360 and 640 pixels in isolated CSS scopes. Baselines use Chrome
+on macOS with Arial. Review any differences before updating with `--update`.

@@ -20,6 +20,7 @@ function tableControls(table, tools, labels) {
   const rows = [...body.rows];
   const headers = [...table.tHead.rows[0].cells];
   const search = element("input");
+  table.setAttribute("aria-label", tools.closest("figure").querySelector("figcaption").textContent);
   search.type = "search";
   search.placeholder = labels.filter ?? "Filter rows";
   search.setAttribute("aria-label", search.placeholder);
@@ -41,6 +42,7 @@ function tableControls(table, tools, labels) {
   search.oninput();
   const collator = new Intl.Collator(undefined, {numeric: true, sensitivity: "base"});
   headers.forEach((header, index) => {
+    header.scope = "col";
     header.replaceChildren(button(header.textContent, () => {
       const current = header.getAttribute("aria-sort");
       for (const th of headers) th.removeAttribute("aria-sort");
@@ -84,9 +86,15 @@ function chartControls(chart, tools, labels) {
   show(-1);
   zoom(0);
   chart.setAttribute("role", "group");
+  chart.setAttribute("aria-label", tools.closest("figure").querySelector("figcaption").textContent);
+  // One tab stop per chart. Arrow keys move between individual data points.
+  function focusPoint(index) {
+    for (const [j, node] of points.entries()) node.setAttribute("tabindex", j === index ? "0" : "-1");
+    points[index].focus();
+  }
   points.forEach((point, i) => {
     point.setAttribute("role", "button");
-    point.setAttribute("tabindex", "0");
+    point.setAttribute("tabindex", i === 0 ? "0" : "-1");
     point.setAttribute("aria-label", names[i]);
     point.setAttribute("aria-pressed", "false");
     point.onpointerenter = point.onfocus = () => show(i);
@@ -107,10 +115,17 @@ function chartControls(chart, tools, labels) {
       }
     };
     point.onkeydown = event => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        point.onclick();
+      const last = points.length - 1;
+      switch (event.key) {
+        case "ArrowRight": case "ArrowDown": focusPoint(Math.min(i + 1, last)); break;
+        case "ArrowLeft": case "ArrowUp": focusPoint(Math.max(i - 1, 0)); break;
+        case "Home": focusPoint(0); break;
+        case "End": focusPoint(last); break;
+        case "Enter": case " ": point.onclick(); break;
+        case "Escape": points[pinned]?.onclick(); break;
+        default: return;
       }
+      event.preventDefault();
     };
   });
   return detail;

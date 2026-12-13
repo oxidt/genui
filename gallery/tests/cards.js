@@ -30,6 +30,7 @@
       check(getComputedStyle(el("li")).paddingLeft === "12px", "list padding");
       await render("table");
       check(getComputedStyle(el("td")).paddingLeft === "12px", "cell padding");
+      check(el("table").getAttribute("aria-label") === el("figcaption").textContent, "named table");
       const filter = el("input");
       filter.value = "kIeL";
       filter.dispatchEvent(new Event("input"));
@@ -53,6 +54,10 @@
         point.dispatchEvent(new Event("pointerleave"));
         check(point.getAttribute("aria-pressed") === "true", "pin");
         check(el(".gu-detail [aria-current]").textContent === point.getAttribute("aria-label"), "details");
+        point.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowRight"}));
+        check(shadow.activeElement === el('[role="button"][tabindex="0"]') && shadow.activeElement !== point, "roving focus");
+        shadow.activeElement.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape"}));
+        check(el(".gu-detail").hidden, "unpin");
         el('[aria-label="Zoom in"]').click();
         const scroll = el(".gu-scroll");
         check(scroll.scrollWidth > scroll.clientWidth && root.scrollWidth <= 320, "zoom");

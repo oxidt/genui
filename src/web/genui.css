@@ -83,6 +83,10 @@
     .gu-detail li { flex: 1 1 6rem; padding: .5rem; border-radius: .5rem; background: var(--gu-tint); overflow-wrap: anywhere }
     .gu-detail [aria-current] { color: var(--gu-ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--gu-accent) }
     circle[aria-pressed=true] { stroke: var(--gu-accent); stroke-width: 3; fill: var(--gu-paper) }
+    @media (forced-colors: active) {
+      [aria-pressed=true], button:focus-visible, [role=button]:focus-visible { outline: 2px solid Highlight }
+      .gu-detail [aria-current] { border: 2px solid Highlight }
+    }
     .gu-tools input + output { flex: none; min-width: auto }
     th button { background: transparent; padding: 0; color: inherit; border: none }
     th button::after { content: " ↕"; opacity: .55 }
