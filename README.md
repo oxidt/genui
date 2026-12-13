@@ -28,7 +28,6 @@ through `Node<Show>` and data binding.
 Open **Layout → Compact** in the gallery. Use **Data** to edit the result
 shared by the Compact and JSON drafts. Each draft keeps its own layout.
 The same Rust parser works with either renderer and adds no dependencies.
-Use a path dependency until this feature is released.
 
 ```text
 Card("Weekly store report") {
@@ -228,8 +227,7 @@ Run `cargo test` and `cargo test --all-features` to check both builds.
 ## Dioxus
 
 Enable `dioxus` to use the RSX components with Dioxus 0.7. The host chooses
-its platform. For this unreleased feature, use a local path dependency on
-this checkout. Include the Oxidt UI theme and scan the Rust sources under
+its platform. Include the Oxidt UI theme and scan the Rust sources under
 `DEP_OXIDT_GENUI_DIOXUS` in your Tailwind build.
 
 ```rust
@@ -311,13 +309,18 @@ assert!(chart.progress().complete());
 assert_eq!(chart.view().rows.len(), 2);
 ```
 
+## Upgrading from 0.1
+
+The new `Card::Layout` variant requires a match arm in exhaustive matches.
+Render a validated snapshot with `composition_card` or `CompositionCard`.
+
 ## Installation
 
 With your Oxidt registry configured in Cargo, add this under `[dependencies]`.
 Omit `features` if you only need the data types and validation.
 
 ```toml
-oxidt-genui = { version = "0.1.0", registry = "oxidt", features = ["topcoat"] }
+oxidt-genui = { version = "0.2.0", registry = "oxidt", features = ["topcoat"] }
 ```
 
 ## Interactive gallery
