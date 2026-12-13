@@ -43,6 +43,28 @@ cargo run --locked --manifest-path gallery/Cargo.toml --example bench -- local "
 GENUI_FOCUSED=1 cargo run --locked --manifest-path gallery/Cargo.toml --example bench -- local "$MODEL"
 ```
 
+## Hosted results
+
+One run per model with the full guide and the same three tasks, parser and
+scoring checks as above. Through Treg's DataForSEO adapter, the rules went
+in the system message and both examples preceded the task in the user
+message. Web search was off. Each response had a 512-token output limit.
+
+| Model | First pass | Recovered | All input | All output | Total seconds | USD |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| `gpt-4.1-mini-2025-04-14` | 1/3 | 0/2 | 1,251 | 80 | 6.24 | 0.002729 |
+| `claude-sonnet-5-5` | 3/3 | — | 1,059 | 86 | 1.69 | 0.004238 |
+| `gemini-4-hydrogen` | 3/3 | — | 814 | 441 | 7.13 | 0.005789 |
+
+Totals include retries. The adapter returned completed responses, so the
+times sum provider-reported task durations. First render was unmeasured.
+
+GPT omitted the separate title on the bar chart and comparison. A second
+run added “Every view starts with a quoted title. Field names follow the
+title.” GPT then passed the chart and failed the row. All three scores
+stayed the same. These six small trials cost $0.02707 in total and give
+little reason to change the guide.
+
 ## Hosted runs
 
 Set the provider key in the process environment and replace `$MODEL` with
