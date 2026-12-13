@@ -368,7 +368,7 @@ With your Oxidt registry configured in Cargo, add this under `[dependencies]`.
 Omit `features` if you only need the data types and validation.
 
 ```toml
-oxidt-genui = { version = "0.2.0", registry = "oxidt", features = ["topcoat"] }
+oxidt-genui = { version = "0.3.0", registry = "oxidt", features = ["topcoat"] }
 ```
 
 ## Interactive gallery
