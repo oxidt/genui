@@ -111,6 +111,32 @@ Keep the full guide as the default until you have tested your model.
 [Benchmark instructions and local results](BENCHMARKS.md) cover accuracy,
 time to first render and token use including retries.
 
+## Automatic views and app components
+
+`Auto("Daily orders", day, orders) from "/daily"` projects only the selected
+columns. A numeric single row becomes figures. With distinct labels and a
+numeric second column, time fields such as `day` and `date` produce a line,
+other labels produce bars. Other data and truncated inputs stay tables.
+Input order is preserved. Use explicit views for a specific presentation.
+
+Register named components per host. A component expands into a read-only
+Card or view, with field paths relative to its registered JSON pointer.
+
+```rust
+use oxidt_genui::Registry;
+use serde_json::json;
+let mut registry = Registry::default();
+registry.register("Calendar", "/events", r#"Table("Agenda", day, event)"#).unwrap();
+let layout = registry.parse(r#"Calendar("This week") from "/events""#).unwrap();
+let report = layout.bind(&json!({"events":[{"day":"Mon","event":"School"}]})).unwrap();
+assert_eq!(report.root().view_count(), 1);
+```
+
+Use `registry.prompt()` for the available names, `registry.parse(text)` for
+complete layouts and `registry.stream(data)` for partial layouts. Built-in
+views remain available. Bind only data authorized for the current viewer.
+The normal depth, node and row limits apply after expansion.
+
 ## Interactive syntax
 
 Parse the kind of input the host requested explicitly. For preferences,
@@ -368,7 +394,7 @@ With your Oxidt registry configured in Cargo, add this under `[dependencies]`.
 Omit `features` if you only need the data types and validation.
 
 ```toml
-oxidt-genui = { version = "0.3.0", registry = "oxidt", features = ["topcoat"] }
+oxidt-genui = { version = "0.4.0", registry = "oxidt", features = ["topcoat"] }
 ```
 
 ## Interactive gallery

@@ -40,12 +40,20 @@ enum Example {
     Connection { service: String },
 }
 
+fn registry() -> oxidt_genui::Registry {
+    let mut registry = oxidt_genui::Registry::default();
+    registry
+        .register("Orders", "/daily", r#"Auto("Daily orders", day, orders)"#)
+        .unwrap();
+    registry
+}
+
 async fn render(renderer: Renderer, input: &str) -> Result<String, String> {
     let card = match serde_json::from_str(input).map_err(|e| e.to_string())? {
         Example::Live(feed) => PreviewCard::Composition(feed.start()?.current().clone()),
         Example::Progress(job) => job.card(job.initial()?),
         Example::Compact { layout, data } => {
-            PreviewCard::Composition(layout.parse::<Node<Show>>()?.bind(&data)?)
+            PreviewCard::Composition(registry().parse(&layout)?.bind(&data)?)
         }
         Example::Composition { layout, data } => PreviewCard::Composition(layout.bind(&data)?),
         Example::View { show, data } => PreviewCard::View(view(&show, &data.to_string())?),
@@ -115,7 +123,7 @@ async fn main() {
             "/genui.css",
             get(async || ([("content-type", "text/css")], oxidt_genui::STYLESHEET)),
         )
-        .route("/prompt", get(async || oxidt_genui::prompt()))
+        .route("/prompt", get(async || registry().prompt()))
         .route("/examples.json", get(async || EXAMPLES))
         .route(
             "/gallery.js",

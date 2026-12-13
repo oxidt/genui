@@ -17,7 +17,7 @@ impl FromStr for Node<Show> {
     /// let report = layout.bind(&result).unwrap();
     /// ```
     fn from_str(input: &str) -> Result<Self, Self::Err> {
-        parse(input, |parser| parser.node(1))
+        Registry::default().parse(input)
     }
 }
 
@@ -42,7 +42,9 @@ fn parse<T>(
 }
 
 mod interactive;
+mod registry;
 pub use interactive::VaultRequest;
+pub use registry::Registry;
 
 struct Parser<'a> {
     rest: &'a str,
@@ -83,7 +85,7 @@ impl<'a> Parser<'a> {
         self.json("Expected a double-quoted title")
     }
 
-    fn node(&mut self, depth: usize) -> Result<Node<Show>, &'static str> {
+    fn node(&mut self, depth: usize, registry: &Registry) -> Result<Node<Show>, &'static str> {
         count_node(depth, &mut self.remaining)?;
         match self.word() {
             "Card" => {
@@ -93,18 +95,22 @@ impl<'a> Parser<'a> {
                 }
                 Ok(Node::Card {
                     title,
-                    children: self.children(depth)?,
+                    children: self.children(depth, registry)?,
                 })
             }
-            "Row" => Ok(Node::Row(self.children(depth)?)),
-            "Stack" => Ok(Node::Stack(self.children(depth)?)),
-            "Grid" => Ok(Node::Grid(self.children(depth)?)),
-            name @ ("Table" | "Bar" | "Line" | "Figures" | "Compare") => self.view(name),
-            _ => Err("Expected Card, Row, Stack, Grid, Table, Bar, Line, Figures or Compare"),
+            "Row" => Ok(Node::Row(self.children(depth, registry)?)),
+            "Stack" => Ok(Node::Stack(self.children(depth, registry)?)),
+            "Grid" => Ok(Node::Grid(self.children(depth, registry)?)),
+            name @ ("Auto" | "Table" | "Bar" | "Line" | "Figures" | "Compare") => self.view(name),
+            name => registry.expand(name, self),
         }
     }
 
-    fn children(&mut self, depth: usize) -> Result<Vec<Node<Show>>, &'static str> {
+    fn children(
+        &mut self,
+        depth: usize,
+        registry: &Registry,
+    ) -> Result<Vec<Node<Show>>, &'static str> {
         if !self.take("{") {
             return Err("Expected '{' before the children");
         }
@@ -116,7 +122,7 @@ impl<'a> Parser<'a> {
                 }
                 return Err("Expected '}' to close the group");
             }
-            match self.node(depth + 1) {
+            match self.node(depth + 1, registry) {
                 Ok(child) => children.push(child),
                 // A fragment may end inside the next child. Keep only the
                 // complete prefix, never skip ahead to a later sibling.
@@ -194,6 +200,7 @@ impl<'a> Parser<'a> {
 /// A single compact layout arriving in UTF-8 fragments. Only `finish`
 /// confirms the entire document. Drop the stream to cancel generation.
 pub struct LiveLayout {
+    registry: Registry,
     source: Value,
     text: String,
     shown: usize,
@@ -202,6 +209,7 @@ pub struct LiveLayout {
 impl LiveLayout {
     pub fn new(source: Value) -> Self {
         Self {
+            registry: Registry::default(),
             source,
             text: String::new(),
             shown: 0,
@@ -224,7 +232,7 @@ impl LiveLayout {
             remaining: MAX_NODES,
             preview: true,
         };
-        let Ok(layout) = parser.node(1) else {
+        let Ok(layout) = parser.node(1, &self.registry) else {
             return Ok(None);
         };
         let count = layout.view_count();
@@ -238,6 +246,6 @@ impl LiveLayout {
 
     /// Recheck the complete input with the strict parser, including trailing text.
     pub fn finish(self) -> Result<Composition, String> {
-        Ok(self.text.parse::<Node<Show>>()?.bind(&self.source)?)
+        Ok(self.registry.parse(&self.text)?.bind(&self.source)?)
     }
 }

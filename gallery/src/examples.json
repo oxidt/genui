@@ -13,7 +13,7 @@
   "buttons": {"buttons": "Card(\"How would you like to travel?\") {\n  Button(\"Train\", reply)\n  Button(\"Bus\", reply)\n}"},
   "survey": {"survey": "Form(\"Plan a trip\") {\n  Date(\"Departure\")\n  Multi(\"Travel\", [\"Bus\", \"Train\"])\n  Range(\"Days\", 1, 14)\n  Date(\"Train departure\") when(\"Travel\", \"Train\")\n}"},
   "vault": {"vault": "Card(\"Connect GitHub\") {\n  Text(\"Connect your repository\")\n  Secret(\"Access token\")\n  Button(\"Connect\", connect_github)\n}"},
-  "compact": "Card(\"Weekly store report\") {\n  Row {\n    Figures(\"Online\", revenue) from \"/online\"\n    Figures(\"In store\", revenue) from \"/store\"\n  }\n  Line(\"Daily orders\", day, orders) from \"/daily\"\n}",
+  "compact": "Card(\"Weekly store report\") {\n  Row {\n    Figures(\"Online\", revenue) from \"/online\"\n    Figures(\"In store\", revenue) from \"/store\"\n  }\n  Orders(\"Daily orders\") from \"/daily\"\n}",
   "composition": {
     "composition": {
       "layout": {

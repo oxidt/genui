@@ -5,9 +5,9 @@ use axum::extract::Query;
 use axum::{body::Body, http::StatusCode, response::IntoResponse};
 use futures_util::stream;
 use oxidt_genui::{
-    composition::{LiveLayout, Node},
+    composition::LiveLayout,
     live::{LiveView, Progress, ReactiveLayout},
-    view::{MAX_ROWS, Show},
+    view::MAX_ROWS,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -83,9 +83,10 @@ impl Run {
             Example::Compact { layout, data } => {
                 // Only the replay knows the total in advance. Feed the text
                 // incrementally, just as a host would feed model deltas.
-                let total = layout.parse::<Node<Show>>()?.view_count();
+                let registry = super::registry();
+                let total = registry.parse(&layout)?.view_count();
                 Ok(Self::Compact {
-                    live: Some(LiveLayout::new(data)),
+                    live: Some(registry.stream(data)),
                     layout,
                     offset: 0,
                     total,

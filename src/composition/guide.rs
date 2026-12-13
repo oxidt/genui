@@ -7,7 +7,7 @@ pub fn prompt() -> String {
     format!(
         r#"Write one layout without Markdown. Name existing fields (a/b or "item name"). No data literals, inputs or actions.
 Use JSON strings for titles and optional from pointers (default root). Separate children with spaces.
-Max {MAX_NODES} nodes, {MAX_DEPTH} levels, 1-{MAX_COLUMNS} fields per view. Figures uses the first row. Bar and Line take label then number. Compare takes name then attributes for 2-4 rows. Optional pick uses zero-based indices.
+Max {MAX_NODES} nodes, {MAX_DEPTH} levels, 1-{MAX_COLUMNS} fields per view. Auto chooses a view for the named fields. Figures uses the first row. Bar and Line take label then number. Compare takes name then attributes for 2-4 rows. Optional pick uses zero-based indices.
 Examples (one per line):
 Card("Sales") {{ Row {{ {} {} }} }}
 Stack {{ Grid {{ {} {} }} {} }}"#,

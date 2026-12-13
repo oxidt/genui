@@ -19,7 +19,7 @@ const MAX_TEXT: usize = 200;
 /// What to show and where to read it from.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Show {
-    /// "table", "figures", "bar", "line" or "compare".
+    /// "auto", "table", "figures", "bar", "line" or "compare".
     pub kind: String,
     pub title: String,
     /// A JSON pointer to the rows: an array of objects, or one object.
@@ -59,12 +59,12 @@ pub(crate) fn number(text: &str) -> Option<f64> {
 
 pub(crate) fn empty_view(show: &Show) -> Result<View, &'static str> {
     let kind = match show.kind.as_str() {
-        "table" => "table",
+        "auto" | "table" => "table",
         "figures" => "figures",
         "bar" => "bar",
         "line" => "line",
         "compare" => "compare",
-        _ => return Err("kind must be table, figures, bar, line or compare"),
+        _ => return Err("kind must be auto, table, figures, bar, line or compare"),
     };
     let chart = matches!(kind, "bar" | "line");
     if show.columns.is_empty() || show.columns.len() > MAX_COLUMNS {
@@ -156,7 +156,43 @@ pub(crate) fn project(show: &Show, document: &Value) -> Result<View, &'static st
     if result.rows.is_empty() {
         return Err("There are no rows to show");
     }
+    if kind == "auto" {
+        result.kind = automatic_kind(show, &result).into();
+    }
     Ok(result)
+}
+
+/// Infer presentation only after projection. Never discover fields by walking the source.
+fn automatic_kind(show: &Show, view: &View) -> &'static str {
+    if view.more > 0 {
+        return "table";
+    }
+    if view.rows.len() == 1 {
+        return if view.rows[0].iter().all(|v| number(v).is_some()) {
+            "figures"
+        } else {
+            "table"
+        };
+    }
+    let mut labels = std::collections::HashSet::new();
+    if show.columns.len() != 2
+        || !view
+            .rows
+            .iter()
+            .all(|r| !r[0].is_empty() && labels.insert(&r[0]) && number(&r[1]).is_some())
+    {
+        return "table";
+    }
+    match show.columns[0]
+        .rsplit('/')
+        .next()
+        .unwrap()
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "time" | "timestamp" | "date" | "hour" | "day" | "week" | "month" | "year" => "line",
+        _ => "bar",
+    }
 }
 
 /// The icon for a key figure, by its field's name; a weather condition by
