@@ -181,3 +181,17 @@ pub fn BlockCard(
         }
     }
 }
+
+/// Open the host's vault UI. The template supplies only visible labels.
+#[component]
+pub fn VaultCard(request: crate::VaultRequest, on_open: Option<EventHandler<()>>) -> Element {
+    rsx! {
+        section { class: "max-w-xl rounded-xl border border-base-300 bg-base-100 p-4 text-sm",
+            h3 { class: "font-medium", "{request.title}" }
+            p { class: "mt-1 text-base-content/70", "{request.text}" }
+            p { class: "my-3 font-medium", "{request.secret_label}" }
+            button { class:"btn btn-primary btn-sm", r#type:"button", "data-genui-vault": "",
+                onclick: move |_| { if let Some(open) = on_open { open.call(()) } }, "{request.button}" }
+        }
+    }
+}

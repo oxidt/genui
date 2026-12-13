@@ -1,6 +1,8 @@
 //! Compose read-only views over one result selected by the host.
 mod compact;
-pub use compact::{LiveLayout, prompt};
+mod guide;
+pub use compact::{LiveLayout, VaultRequest};
+pub use guide::{ViewKind, prompt, prompt_for};
 
 use crate::view::{Show, View, project};
 use serde::{Deserialize, Serialize};

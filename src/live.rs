@@ -1,4 +1,5 @@
 //! Incremental results. The host owns the job, ordering and transport.
+use crate::composition::{Composition, Node};
 use crate::view::{MAX_ROWS, Show, View, empty_view, project_row};
 use serde::Serialize;
 use serde_json::Value;
@@ -74,5 +75,43 @@ impl LiveView {
             done: self.view.rows.len(),
             total: self.total,
         }
+    }
+}
+
+/// A layout bound to successive snapshots of one authorized data source.
+/// Keep one instance per source and discard it when access ends.
+pub struct ReactiveLayout {
+    layout: Node<Show>,
+    current: Composition,
+    revision: u64,
+}
+
+impl ReactiveLayout {
+    pub fn new(layout: Node<Show>, revision: u64, data: &Value) -> Result<Self, &'static str> {
+        let current = layout.clone().bind(data)?;
+        Ok(Self {
+            layout,
+            current,
+            revision,
+        })
+    }
+
+    pub fn current(&self) -> &Composition {
+        &self.current
+    }
+
+    /// Return true only if a newer valid snapshot changes what is displayed.
+    /// A failed bind leaves both the previous revision and card untouched.
+    pub fn refresh(&mut self, revision: u64, data: &Value) -> Result<bool, &'static str> {
+        if revision <= self.revision {
+            return Ok(false);
+        }
+        let next = self.layout.clone().bind(data)?;
+        self.revision = revision;
+        if next == self.current {
+            return Ok(false);
+        }
+        self.current = next;
+        Ok(true)
     }
 }

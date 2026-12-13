@@ -1,22 +1,9 @@
 //! Compact layout syntax. Strings and comparison indices use JSON escaping and types.
-use super::{Composition, MAX_DEPTH, MAX_NODES, Node, count_node};
+use super::{Composition, MAX_NODES, Node, count_node};
 use crate::view::{MAX_COLUMNS, Show};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use std::str::FromStr;
-
-/// Instructions for a model producing one compact layout. Supply as the
-/// layout field description once the model has a result to reference.
-pub fn prompt() -> String {
-    format!(
-        r#"Write one layout without Markdown. Name existing fields (a/b or "item name"). No data literals, inputs or actions.
-Use JSON strings for titles and optional from pointers (default root). Separate children with spaces.
-Max {MAX_NODES} nodes, {MAX_DEPTH} levels, 1-{MAX_COLUMNS} fields per view. Figures uses the first row. Bar and Line take label then number. Compare takes name then attributes for 2-4 rows. Optional pick uses zero-based indices.
-Examples (one per line):
-Card("Sales") {{ Row {{ Figures("Total", total) Line("Orders", day, count) from "/days" }} }}
-Stack {{ Grid {{ Bar("Orders", day, count) from "/days" Table("Daily", day, count) from "/days" }} Compare("Plans", name, price) from "/plans" pick [0,2] }}"#
-    )
-}
 
 impl FromStr for Node<Show> {
     type Err = String;
@@ -30,22 +17,32 @@ impl FromStr for Node<Show> {
     /// let report = layout.bind(&result).unwrap();
     /// ```
     fn from_str(input: &str) -> Result<Self, Self::Err> {
-        let mut parser = Parser {
-            rest: input.trim_start(),
-            remaining: MAX_NODES,
-            preview: false,
-        };
-        let error = match parser.node(1) {
-            Ok(node) if parser.rest.is_empty() => return Ok(node),
-            Ok(_) => "Expected a single layout",
-            Err(message) => message,
-        };
-        let prefix = &input[..input.len() - parser.rest.len()];
-        let line = prefix.matches('\n').count() + 1;
-        let column = prefix.rsplit('\n').next().unwrap().chars().count() + 1;
-        Err(format!("Line {line}, column {column}: {error}"))
+        parse(input, |parser| parser.node(1))
     }
 }
+
+fn parse<T>(
+    input: &str,
+    read: impl FnOnce(&mut Parser<'_>) -> Result<T, &'static str>,
+) -> Result<T, String> {
+    let mut parser = Parser {
+        rest: input.trim_start(),
+        remaining: MAX_NODES,
+        preview: false,
+    };
+    let error = match read(&mut parser) {
+        Ok(value) if parser.rest.is_empty() => return Ok(value),
+        Ok(_) => "Expected a single layout",
+        Err(message) => message,
+    };
+    let prefix = &input[..input.len() - parser.rest.len()];
+    let line = prefix.matches('\n').count() + 1;
+    let column = prefix.rsplit('\n').next().unwrap().chars().count() + 1;
+    Err(format!("Line {line}, column {column}: {error}"))
+}
+
+mod interactive;
+pub use interactive::VaultRequest;
 
 struct Parser<'a> {
     rest: &'a str,

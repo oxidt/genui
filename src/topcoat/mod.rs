@@ -297,3 +297,17 @@ pub fn composition_card<'a>(
         </div>
     })
 }
+
+/// Bind `[data-genui-vault]` to the app's connection UI outside the chat form.
+pub fn vault_card(cx: &Cx, request: crate::VaultRequest) -> Child<'_> {
+    Child::new(view! {
+        <section class="max-w-xl rounded-xl border border-base-300 bg-base-100 p-4 text-sm">
+            <h3 class="font-medium">(request.title)</h3>
+            <p class="mt-1 text-base-content/70">(request.text)</p>
+            <p class="my-3 font-medium">(request.secret_label)</p>
+            <button type="button" class="btn btn-primary btn-sm" data-genui-vault="">
+                (request.button)
+            </button>
+        </section>
+    })
+}
