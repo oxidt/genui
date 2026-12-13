@@ -16,7 +16,7 @@ mod icons;
 #[cfg(any(feature = "topcoat", feature = "dioxus"))]
 mod layout;
 pub mod live;
-pub use composition::{Registry, VaultRequest, ViewKind, prompt, prompt_for};
+pub use composition::{Registry, ValidationError, VaultRequest, ViewKind, prompt, prompt_for};
 pub use decision::Decision;
 #[cfg(feature = "topcoat")]
 pub mod topcoat;

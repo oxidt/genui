@@ -53,7 +53,18 @@ impl Registry {
     }
 
     pub fn parse(&self, input: &str) -> Result<Node<Show>, String> {
-        parse(input, |parser| parser.node(1, self))
+        parse(input, |parser| parser.node(1, self)).map_err(|error| error.to_string())
+    }
+
+    /// Parse and bind atomically, retaining structured diagnostics for the host.
+    pub fn resolve(
+        &self,
+        input: &str,
+        source: &Value,
+    ) -> Result<super::Composition, super::ValidationError> {
+        parse(input, |parser| parser.node(1, self))?
+            .bind(source)
+            .map_err(|message| super::ValidationError::Binding { message })
     }
 
     pub fn stream(&self, source: Value) -> LiveLayout {

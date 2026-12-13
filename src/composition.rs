@@ -1,7 +1,7 @@
 //! Compose read-only views over one result selected by the host.
 mod compact;
 mod guide;
-pub use compact::{LiveLayout, Registry, VaultRequest};
+pub use compact::{LiveLayout, Registry, ValidationError, VaultRequest};
 pub use guide::{ViewKind, prompt, prompt_for};
 
 use crate::view::{Show, View, project};

@@ -51,6 +51,14 @@ let data = serde_json::json!({"days":[{"day":"Mon","total":42}]});
 let report = layout.bind(&data).unwrap();
 ```
 
+### Handling invalid cards
+
+`Registry::resolve(input, &data)` parses and binds a report in one step.
+`Form::parse_checked` and `Decision::parse_checked` expose the same
+`ValidationError` type. Syntax errors carry a one-based line and column.
+Binding errors concern the selected data. Both carry a static diagnostic.
+The existing string-returning methods still work.
+
 ### Streaming a compact layout
 
 Pass the host's data to `LiveLayout::new` once. Feed it new text fragments
@@ -420,7 +428,7 @@ With your Oxidt registry configured in Cargo, add this under `[dependencies]`.
 Omit `features` if you only need the data types and validation.
 
 ```toml
-oxidt-genui = { version = "0.5.0", registry = "oxidt", features = ["topcoat"] }
+oxidt-genui = { version = "0.5.1", registry = "oxidt", features = ["topcoat"] }
 ```
 
 ## SwiftUI

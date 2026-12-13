@@ -1,5 +1,5 @@
 //! Each entry point accepts one kind of card. Data layouts never grant actions.
-use super::{Parser, parse};
+use super::{Parser, ValidationError, parse};
 use crate::{
     Decision,
     form::{Condition, Field, Form},
@@ -47,6 +47,13 @@ impl Parser<'_> {
 impl FromStr for Decision {
     type Err = String;
     fn from_str(input: &str) -> Result<Self, String> {
+        Self::parse_checked(input).map_err(|error| error.to_string())
+    }
+}
+
+impl Decision {
+    /// Parse with structured diagnostics, preserving the existing `FromStr` output.
+    pub fn parse_checked(input: &str) -> Result<Self, ValidationError> {
         parse(input, |p| {
             let title = p.label("Card")?;
             p.expect("{")?;
@@ -65,6 +72,13 @@ impl FromStr for Decision {
 impl FromStr for Form {
     type Err = String;
     fn from_str(input: &str) -> Result<Self, String> {
+        Self::parse_checked(input).map_err(|error| error.to_string())
+    }
+}
+
+impl Form {
+    /// Parse with structured diagnostics, preserving the existing `FromStr` output.
+    pub fn parse_checked(input: &str) -> Result<Self, ValidationError> {
         parse(input, |p| {
             let title = p.label("Form")?;
             p.expect("{")?;
@@ -168,6 +182,7 @@ impl VaultRequest {
                 button,
             })
         })
+        .map_err(|error| error.to_string())
     }
 }
 

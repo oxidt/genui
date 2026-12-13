@@ -21,10 +21,40 @@ impl FromStr for Node<Show> {
     }
 }
 
+/// Diagnostics use constant messages. Layout text and source values are never copied.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "stage", rename_all = "snake_case")]
+pub enum ValidationError {
+    /// One-based coordinates in the compact input.
+    Syntax {
+        line: usize,
+        column: usize,
+        message: &'static str,
+    },
+    Binding {
+        message: &'static str,
+    },
+}
+
+impl std::fmt::Display for ValidationError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Syntax {
+                line,
+                column,
+                message,
+            } => write!(f, "Line {line}, column {column}: {message}"),
+            Self::Binding { message } => f.write_str(message),
+        }
+    }
+}
+
+impl std::error::Error for ValidationError {}
+
 fn parse<T>(
     input: &str,
     read: impl FnOnce(&mut Parser<'_>) -> Result<T, &'static str>,
-) -> Result<T, String> {
+) -> Result<T, ValidationError> {
     let mut parser = Parser {
         rest: input.trim_start(),
         remaining: MAX_NODES,
@@ -38,7 +68,11 @@ fn parse<T>(
     let prefix = &input[..input.len() - parser.rest.len()];
     let line = prefix.matches('\n').count() + 1;
     let column = prefix.rsplit('\n').next().unwrap().chars().count() + 1;
-    Err(format!("Line {line}, column {column}: {error}"))
+    Err(ValidationError::Syntax {
+        line,
+        column,
+        message: error,
+    })
 }
 
 mod interactive;
