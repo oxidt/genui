@@ -72,6 +72,8 @@ fn interactive_prompt_examples_stay_valid() {
     decision[decision.find("Card(").unwrap()..]
         .parse::<Decision>()
         .unwrap();
-    let form = Form::prompt();
-    form[form.find("Form(").unwrap()..].parse::<Form>().unwrap();
+    for guide in [Form::prompt(), Form::conditional_prompt()] {
+        let form: Form = guide[guide.find("Form(").unwrap()..].parse().unwrap();
+        assert_eq!(form.is_conditional(), guide == Form::conditional_prompt());
+    }
 }

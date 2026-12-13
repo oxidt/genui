@@ -15,7 +15,7 @@ pub fn block_card<'a, V: View + 'a>(
     let cancelled = translate("Cancelled");
     let Block::List(list) = block;
     Child::new(view! {
-        <figure class="max-w-xl rounded-xl border border-base-300 bg-base-100 text-sm">
+        <figure data-genui="list" class="max-w-xl rounded-xl border border-base-300 bg-base-100 text-sm">
             <figcaption class="px-3 pt-3 pb-2">
                 <span class="block font-medium">(&list.title)</span>
                 for note in &list.notes {

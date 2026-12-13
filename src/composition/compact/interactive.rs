@@ -2,7 +2,7 @@
 use super::{Parser, parse};
 use crate::{
     Decision,
-    form::{Field, Form},
+    form::{Condition, Field, Form},
 };
 use std::str::FromStr;
 
@@ -69,6 +69,7 @@ impl FromStr for Form {
             let title = p.label("Form")?;
             p.expect("{")?;
             let mut fields = Vec::new();
+            let mut conditions = Vec::new();
             while !p.take("}") {
                 if fields.len() == 6 {
                     return Err("At most six fields");
@@ -103,8 +104,31 @@ impl FromStr for Form {
                     _ => return Err("Expected Date, Range or Multi"),
                 });
                 p.expect(")")?;
+                if p.take("when") {
+                    let source = p.title()?;
+                    p.expect(",")?;
+                    let choice: String = p.json("Expected a quoted choice")?;
+                    p.expect(")")?;
+                    let (source, choice) = fields
+                        .iter()
+                        .enumerate()
+                        .find_map(|(i, f)| {
+                            if let Field::Multi { label, choices } = f
+                                && label == &source
+                            {
+                                return choices.iter().position(|v| v == &choice).map(|c| (i, c));
+                            }
+                            None
+                        })
+                        .ok_or("Expected a choice from an earlier Multi")?;
+                    conditions.push(Condition {
+                        field: fields.len() - 1,
+                        source,
+                        choice,
+                    });
+                }
             }
-            Form::new(title, fields)
+            Form::new(title, fields)?.with_conditions(conditions)
         })
     }
 }
@@ -156,5 +180,10 @@ impl Decision {
 impl Form {
     pub fn prompt() -> &'static str {
         r#"One form with 1-6 distinct field labels. No credentials. Form("Trip") { Date("When") Multi("Travel", ["Bus","Train"]) Range("Days", 1, 5) }"#
+    }
+
+    /// Offer conditions only on surfaces that can show and hide fields.
+    pub fn conditional_prompt() -> &'static str {
+        r#"One form with 1-6 distinct field labels. No credentials. Optional when uses an earlier Multi choice. Form("Trip") { Date("When") Multi("Travel", ["Bus","Train"]) Range("Stops", 1, 5) when("Travel","Train") }"#
     }
 }

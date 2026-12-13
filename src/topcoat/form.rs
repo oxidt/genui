@@ -5,14 +5,17 @@ use topcoat::{context::Cx, view::view};
 /// Render inside a host-owned form. Only the host chooses the submit label and destination.
 pub fn form_card(cx: &Cx, form: Form, submit_label: String) -> Child<'_> {
     Child::new(view! {
-        <fieldset
+        <fieldset data-genui="form"
             class="min-w-0 max-w-xl rounded-xl border border-base-300 bg-base-100 p-5 text-sm"
         >
             <legend class="sr-only">(form.title())</legend>
             <p class="font-semibold" aria-hidden="true">(form.title())</p>
             for (index, field) in form.fields().iter().enumerate() {
                 let name = format!("field_{index}");
-                <div class="mt-4" data-genui-field=(&name)>
+                let trigger = form.trigger(index);
+                <fieldset class="mt-4 min-w-0" data-genui-field=(&name)
+                    data-genui-when=(trigger.as_deref().unwrap_or_default())
+                    disabled=(trigger.is_some()) hidden=(trigger.is_some())>
                     match field {
                         Field::Date { label } => {
                             <label class="block">
@@ -78,9 +81,9 @@ pub fn form_card(cx: &Cx, form: Form, submit_label: String) -> Child<'_> {
                             </div>
                         }
                     }
-                </div>
+                </fieldset>
             }
-            <button type="submit" class="btn btn-primary btn-sm mt-5">
+            <button disabled=(form.is_conditional()) type="submit" class="btn btn-primary btn-sm mt-5">
                 (submit_label)
             </button>
         </fieldset>
@@ -90,7 +93,7 @@ pub fn form_card(cx: &Cx, form: Form, submit_label: String) -> Child<'_> {
 /// A completed reply contains only the validated labels and values.
 pub fn submission_card(cx: &Cx, submission: Submission) -> Child<'_> {
     Child::new(view! {
-        <figure
+        <figure data-genui="receipt"
             class="max-w-xl rounded-xl border border-base-300 bg-base-100 p-5 text-sm"
         >
             <figcaption class="font-semibold">(&submission.title)</figcaption>

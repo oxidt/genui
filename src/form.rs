@@ -23,6 +23,17 @@ impl Field {
 pub struct Form {
     title: String,
     fields: Vec<Field>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    conditions: Vec<Condition>,
+}
+
+/// Indices in the original definition. Only an earlier Multi can control a field.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Condition {
+    pub field: usize,
+    pub source: usize,
+    pub choice: usize,
 }
 
 #[derive(Deserialize)]
@@ -30,13 +41,15 @@ pub struct Form {
 struct Definition {
     title: String,
     fields: Vec<Field>,
+    #[serde(default)]
+    conditions: Vec<Condition>,
 }
 
 impl TryFrom<Definition> for Form {
     type Error = &'static str;
 
     fn try_from(raw: Definition) -> Result<Self, Self::Error> {
-        Self::new(raw.title, raw.fields)
+        Self::new(raw.title, raw.fields)?.with_conditions(raw.conditions)
     }
 }
 
@@ -83,7 +96,43 @@ impl Form {
                 _ => {}
             }
         }
-        Ok(Self { title, fields })
+        Ok(Self {
+            title,
+            fields,
+            conditions: Vec::new(),
+        })
+    }
+
+    pub(crate) fn with_conditions(
+        mut self,
+        conditions: Vec<Condition>,
+    ) -> Result<Self, &'static str> {
+        for rule in conditions {
+            if rule.field >= self.fields.len()
+                || rule.source >= rule.field
+                || self.condition(rule.field).is_some()
+                || !matches!(&self.fields[rule.source], Field::Multi { choices, .. } if rule.choice < choices.len())
+            {
+                return Err("Use one condition per field with a choice from an earlier Multi");
+            }
+            self.conditions.push(rule);
+        }
+        Ok(self)
+    }
+
+    pub(crate) fn condition(&self, field: usize) -> Option<&Condition> {
+        self.conditions.iter().find(|c| c.field == field)
+    }
+
+    #[cfg(any(feature = "topcoat", feature = "dioxus"))]
+    pub(crate) fn trigger(&self, field: usize) -> Option<String> {
+        self.condition(field)
+            .map(|rule| format!("{}:{}", rule.source, rule.choice))
+    }
+
+    /// Conditional forms require the browser module to reveal dependent fields.
+    pub fn is_conditional(&self) -> bool {
+        !self.conditions.is_empty()
     }
 
     pub fn title(&self) -> &str {
@@ -98,7 +147,15 @@ impl Form {
     pub fn submit(&self, pairs: &[(String, String)]) -> Result<Submission, String> {
         let mut answers = Vec::new();
         let mut used = 0;
+        // Only previously validated, visible selections may reveal another field.
+        let mut selected = Vec::new();
         for (i, field) in self.fields.iter().enumerate() {
+            if self
+                .condition(i)
+                .is_some_and(|rule| !selected.contains(&(rule.source, rule.choice)))
+            {
+                continue;
+            }
             let name = format!("field_{i}");
             let values: Vec<_> = pairs
                 .iter()
@@ -123,6 +180,11 @@ impl Form {
                     }
                     if picked.len() != values.len() {
                         return Err(format!("Unexpected or repeated option for “{label}”."));
+                    }
+                    for (at, choice) in choices.iter().enumerate() {
+                        if picked.contains(choice) {
+                            selected.push((i, at));
+                        }
                     }
                     AnswerValue::Multi(picked)
                 }

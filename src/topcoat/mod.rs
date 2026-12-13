@@ -16,7 +16,7 @@ use ::topcoat::{
 /// Render a job or row count. The host supplies the localized description.
 pub fn progress_card(cx: &Cx, title: String, detail: String, progress: Progress) -> Child<'_> {
     Child::new(view! {
-        <section
+        <section data-genui="card"
             class="max-w-xl rounded-xl border border-base-300 bg-base-100 p-4 text-sm"
         >
             <div class="flex items-center justify-between gap-3 font-medium">
@@ -84,10 +84,16 @@ pub fn view_card<'a>(
     let figure_icons: Vec<Option<&'static str>> =
         view.icons.iter().map(|name| icons::figure(name)).collect();
     Child::new(view! {
-        <figure
+        <figure data-genui=(&view.kind)
             class="max-w-xl rounded-xl border border-base-300 bg-base-100 p-4 text-sm"
         >
             <figcaption class="mb-3 font-medium">(&view.title)</figcaption>
+            if matches!(view.kind.as_str(), "line" | "bar") {
+                <p class="mb-2 text-xs text-base-content/60">(&view.columns[1])</p>
+            }
+            if matches!(view.kind.as_str(), "table" | "line" | "bar") {
+                <div data-genui-tools=""></div>
+            }
             if view.kind == "table" {
                 <div class="overflow-x-auto">
                     <table class="table table-sm">
@@ -132,7 +138,6 @@ pub fn view_card<'a>(
                     }
                 </dl>
             } else if view.kind == "bar" {
-                <p class="mb-2 text-xs text-base-content/60">(&view.columns[1])</p>
                 <ul class="space-y-1.5">
                     for (row, value) in view.rows.iter().zip(&values) {
                         <li
@@ -180,7 +185,6 @@ pub fn view_card<'a>(
                     </table>
                 </div>
             } else {
-                <p class="mb-2 text-xs text-base-content/60">(&view.columns[1])</p>
                 (line_chart(&view, &values, &cell))
                 <p class="mt-1 flex justify-between text-xs text-base-content/60">
                     <span>
@@ -202,7 +206,7 @@ pub fn view_card<'a>(
 /// includes only the clicked button. Old cards have no submit controls.
 pub fn decision_card(cx: &Cx, decision: crate::Decision, reply_label: Option<String>) -> Child<'_> {
     Child::new(view! {
-        <fieldset
+        <fieldset data-genui="decision"
             class="min-w-0 max-w-xl rounded-xl border border-base-300 bg-base-100 p-4 text-sm"
         >
             <legend class="sr-only">(&decision.title)</legend>
@@ -249,7 +253,7 @@ pub fn connect_card<'a>(
     let note = translate("Enter your login in Connections. Your password stays out of chat.");
     let button = translate("Open Connections");
     Child::new(view! {
-        <section
+        <section data-genui="card"
             class="max-w-xl rounded-xl border border-base-300 bg-base-100 p-4 text-sm"
         >
             <h3 class="font-medium">(title)</h3>
@@ -287,7 +291,7 @@ pub fn composition_card<'a>(
         ),
     };
     Child::new(view! {
-        <div class=(class)>
+        <div data-genui="layout" class=(class)>
             if let Some(title) = &title {
                 <h3 class="font-semibold">(title)</h3>
             }
@@ -301,7 +305,7 @@ pub fn composition_card<'a>(
 /// Bind `[data-genui-vault]` to the app's connection UI outside the chat form.
 pub fn vault_card(cx: &Cx, request: crate::VaultRequest) -> Child<'_> {
     Child::new(view! {
-        <section class="max-w-xl rounded-xl border border-base-300 bg-base-100 p-4 text-sm">
+        <section data-genui="card" class="max-w-xl rounded-xl border border-base-300 bg-base-100 p-4 text-sm">
             <h3 class="font-medium">(request.title)</h3>
             <p class="mt-1 text-base-content/70">(request.text)</p>
             <p class="my-3 font-medium">(request.secret_label)</p>

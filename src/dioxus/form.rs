@@ -11,13 +11,16 @@ pub fn FormCard(
 ) -> Element {
     let mut error = use_signal(String::new);
     let fields = rsx! {
-        fieldset { class: "min-w-0 max-w-xl rounded-xl border border-base-300 bg-base-100 p-5 text-sm",
+        fieldset { "data-genui": "form", class: "min-w-0 max-w-xl rounded-xl border border-base-300 bg-base-100 p-5 text-sm",
             legend { class: "sr-only", "{form.title()}" }
             p { class: "font-semibold", aria_hidden: "true", "{form.title()}" }
             for (index, field) in form.fields().iter().enumerate() {
-                div {
+                fieldset {
                     key: "{index}-{field.label()}",
-                    class: "mt-4",
+                    class: "mt-4 min-w-0",
+                    "data-genui-when": form.trigger(index),
+                    hidden: form.condition(index).is_some(),
+                    disabled: form.condition(index).is_some(),
                     "data-genui-field": "field_{index}",
                     match field {
                         Field::Date { label } => rsx! {
@@ -68,7 +71,7 @@ pub fn FormCard(
             if !error.read().is_empty() {
                 p { role: "alert", class: "mt-3 text-error", "{error}" }
             }
-            button { r#type: "submit", class: "btn btn-primary btn-sm mt-5", "{submit_label}" }
+            button { disabled: form.is_conditional(), r#type: "submit", class: "btn btn-primary btn-sm mt-5", "{submit_label}" }
         }
     };
     let Some(submit) = on_submit else {
@@ -128,7 +131,7 @@ fn Slider(index: usize, label: String, min: i32, max: i32) -> Element {
 #[component]
 pub fn SubmissionCard(submission: Submission) -> Element {
     rsx! {
-        figure { class: "max-w-xl rounded-xl border border-base-300 bg-base-100 p-5 text-sm",
+        figure { "data-genui": "receipt", class: "max-w-xl rounded-xl border border-base-300 bg-base-100 p-5 text-sm",
             figcaption { class: "font-semibold", "{submission.title}" }
             dl { class: "mt-2 divide-y divide-base-300",
                 for answer in submission.answers {

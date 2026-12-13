@@ -202,9 +202,40 @@ or `rsx! { CompositionCard { composition: report } }` with the Dioxus feature.
 - Only data views can be leaves. Forms, decisions and connections stay
   separate and under host control.
 
+## Portable web cards
+
+Serve `oxidt_genui::STYLESHEET` as `text/css` and `oxidt_genui::INTERACTIONS`
+as `text/javascript`. Both are embedded in the crate. The CSS uses `@scope`
+to style only card subtrees and inherits Oxidt theme tokens when available.
+No Tailwind build is required in browsers supporting CSS scope.
+
+```html
+<link rel="stylesheet" href="/assets/genui.css">
+<script type="module">
+  import { enhance } from "/assets/genui.js";
+  enhance(document.querySelector("#report"));
+</script>
+```
+
+Call `enhance(container)` on the parent after rendering, after hydration
+and after replacing a snapshot. Only pass trusted renderer output. Each
+card owns its filter, sort order, zoom and selection in memory. Rendering
+a fresh snapshot resets these controls. The module makes no requests.
+
+- Tables filter the displayed rows. Click a heading to cycle through
+  ascending, descending and original order. Numeric strings sort by value.
+- Hover or focus a chart point to inspect it. Click, Space or Enter pins
+  the point and shows adjacent values. Zoom from 1× to 4× and scroll.
+- Pass translated labels as the second argument, for example
+  `enhance(container, {filter: "Filtern", inspect: "Wert auswählen", zoomIn: "Vergrößern", zoomOut: "Verkleinern"})`.
+
+Static views, ordinary forms and host actions still work without this module.
+Keep form submission and authorization in the host.
+
 ## Topcoat
 
-Enable the `topcoat` feature and include the Oxidt UI theme. In the app build
+Enable the `topcoat` feature. For the Tailwind integration, include the
+Oxidt UI theme. In the app build
 script, read `DEP_OXIDT_GENUI_SOURCE` and add `@source "{path}/**/*.rs";`
 to the CSS passed to Tailwind. Watch that directory for changes.
 
@@ -227,7 +258,7 @@ Run `cargo test` and `cargo test --all-features` to check both builds.
 ## Dioxus
 
 Enable `dioxus` to use the RSX components with Dioxus 0.7. The host chooses
-its platform. Include the Oxidt UI theme and scan the Rust sources under
+its platform. If using Tailwind, include the Oxidt UI theme and scan the Rust sources under
 `DEP_OXIDT_GENUI_DIOXUS` in your Tailwind build.
 
 ```rust
@@ -278,11 +309,28 @@ The host can ask for dates, multiple choices and whole numbers in one
    Pass only the card controls, preserving repeated names like `field_1`.
 3. Use `submission_card(cx, submission)` for the read-only result. Dates are
    `YYYY-MM-DD` strings, selections are arrays in display order, and slider values
-   are integers. All fields are required. No free text, credentials or actions
-   are accepted as input types.
+   are integers. All visible fields are required. No free text, credentials
+   or actions are accepted as input types.
 
-For a live slider readout, the gallery updates the hidden `output` in the
-same `[data-genui-field]` on input. Native controls submit without JavaScript.
+### Conditional fields
+
+For web surfaces running `enhance`, use `Form::conditional_prompt()`.
+Keep `Form::prompt()` for ordinary forms. A condition names one earlier
+`Multi` and an exact choice from that field.
+
+```text
+Form("Trip") {
+  Multi("Travel", ["Bus", "Train"])
+  Date("Train departure") when("Travel", "Train")
+}
+```
+
+In JSON, add `"conditions":[{"field":1,"source":0,"choice":1}]` to the form.
+Indices start at zero. Hidden inputs are disabled and their answers are
+excluded. The server independently checks visibility and rejects any
+submitted hidden field. The submit button stays disabled until the module
+initializes conditional forms. Hosts without that capability can reject
+`form.is_conditional()` before rendering.
 
 ## Live cards
 
@@ -354,3 +402,11 @@ Decision replies and connection links are simulations. The gallery sends
 nothing to chat, opens no account forms and stores no credentials.
 
 Run `cargo test --locked --manifest-path gallery/Cargo.toml` to check the examples.
+With the gallery running, test both renderers using only the embedded
+stylesheet in an isolated browser subtree.
+
+```sh
+agent-browser --session genui-test open http://127.0.0.1:3101/
+agent-browser --session genui-test eval --stdin < gallery/tests/cards.js
+agent-browser --session genui-test close
+```

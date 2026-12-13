@@ -1,0 +1,94 @@
+/* Portable defaults. Host theme tokens and unlayered rules take precedence. */
+@layer genui {
+  @scope ([data-genui]) {
+    :scope {
+      --gu-paper: var(--color-base-100, Canvas);
+      --gu-ink: var(--color-base-content, CanvasText);
+      --gu-line: var(--color-base-300, color-mix(in srgb, var(--gu-ink) 16%, transparent));
+      --gu-tint: color-mix(in srgb, var(--gu-ink) 6%, var(--gu-paper));
+      --gu-accent: var(--color-primary, #315bd5);
+      --gu-muted: color-mix(in srgb, var(--gu-ink) 70%, var(--gu-paper));
+      margin: 0; min-width: 0; color: var(--gu-ink);
+      font-family: inherit; font-size: .875rem; line-height: 1.5;
+    }
+    :scope, * { box-sizing: border-box }
+    :scope:not([data-genui="layout"]), :scope.border {
+      background: var(--gu-paper); border: 1px solid var(--gu-line);
+      border-radius: .875rem; padding: 1rem; max-width: 36rem;
+    }
+    :scope[data-genui="list"] { padding: 0; overflow: hidden }
+    :scope[data-genui="list"] figcaption { padding: .75rem .75rem .5rem }
+    :scope[data-genui="list"] p { background: var(--gu-tint); padding: .25rem .75rem }
+    :scope[data-genui="list"] li { padding: .5rem .75rem; border-top: 1px solid var(--gu-line) }
+    :scope[data-genui="layout"].flex-wrap > * { min-width: 0; flex: 1 1 10rem }
+    :scope[data-genui="layout"].grid:not(.border) { grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr)) }
+    :scope[data-genui="bar"] ul li { grid-template-columns: minmax(0,8rem) 1fr auto; margin-block: .375rem }
+    :scope[data-genui="bar"] li > span:nth-child(2) { height: .625rem; background: var(--gu-tint) }
+    :scope[data-genui="bar"] .rounded-r { height: 100%; background: currentColor; border-radius: 0 4px 4px 0 }
+    :scope[data-genui="bar"] .bg-error\/70 { background: var(--color-error, #ca4545) }
+    :scope[data-genui="line"] svg { display: block; width: 100%; stroke-linecap: round }
+    :scope[data-genui="line"] circle { stroke: var(--gu-paper) }
+    :scope[data-genui="figures"] dl { gap: .75rem 2rem }
+    :scope[data-genui="receipt"] dl { margin-top: .75rem }
+    :scope[data-genui="receipt"] dl > div { padding: .5rem 0; border-top: 1px solid var(--gu-line) }
+    :scope :where(p, h3, ul, dl, dd, fieldset) { margin: 0; padding: 0; border: 0; min-width: 0; list-style: none }
+    :scope :where(figcaption, h3, .font-semibold, .font-medium) { font-weight: 600 }
+    .text-xs { font-size: .75rem; color: var(--gu-muted) }
+    .text-2xl { font-size: 1.5rem; gap: .375rem }
+    .text-error { color: var(--color-error, #c13636) }
+    .text-warning { color: var(--color-warning, #9b5800) }
+    .tabular-nums, table { font-variant-numeric: tabular-nums }
+    .line-through { text-decoration: line-through }
+    .truncate { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+    .break-words, .btn { overflow-wrap: anywhere }
+    .overflow-x-auto, .gu-scroll { overflow-x: auto }
+    .block { display: block }
+    .flex { display: flex }
+    .grid { display: grid }
+    .flex-col { flex-direction: column }
+    .flex-wrap { flex-wrap: wrap }
+    .flex-1 { flex: 1; min-width: 0 }
+    .shrink-0 { flex-shrink: 0 }
+    .items-center { align-items: center }
+    .justify-between { justify-content: space-between }
+    .gap-2 { gap: .5rem }
+    .gap-3 { gap: .75rem }
+    .mt-1 { margin-top: .25rem }
+    .mt-2 { margin-top: .5rem }
+    .mt-3 { margin-top: .75rem }
+    .mt-4, .mt-5 { margin-top: 1rem }
+    .mb-2 { margin-bottom: .5rem }
+    .mb-3 { margin-bottom: .75rem }
+    .my-3 { margin-block: .75rem }
+    .w-12 { width: 3rem }
+    .w-full, progress { width: 100% }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+    [hidden] { display: none !important }
+    table { width: 100%; border-collapse: collapse; text-align: start; font-size: .8125rem }
+    td, th { padding: .5rem .75rem; text-align: start; border-bottom: 1px solid var(--gu-line) }
+    th { white-space: nowrap; color: var(--gu-muted); font-weight: 600 }
+    input, button, progress { font: inherit; accent-color: var(--gu-accent) }
+    .btn, .input, .gu-tools :is(button,input), [data-genui-field] label.border {
+      background: var(--gu-paper); color: inherit; border: 1px solid var(--gu-line);
+      border-radius: .5rem; padding: .375rem .75rem; max-width: 100%; min-width: 0;
+    }
+    .btn, button, label:has(input[type=checkbox]), [role=button] { cursor: pointer }
+    .btn { display: inline-block; text-decoration: none }
+    .btn-primary { background: var(--gu-accent); color: var(--color-primary-content, white) }
+    button:disabled { opacity: .5; cursor: default }
+    .gu-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-bottom: .625rem }
+    .gu-tools input, .gu-tools output { flex: 1; min-width: 6rem; overflow-wrap: anywhere }
+    .gu-tools output { color: var(--gu-muted); font-variant-numeric: tabular-nums }
+    .gu-detail { list-style: none; padding: 0; margin: .75rem 0 0; display: flex; flex-wrap: wrap; gap: .5rem; font-size: .75rem; color: var(--gu-muted) }
+    .gu-detail li { flex: 1 1 6rem; padding: .5rem; border-radius: .5rem; background: var(--gu-tint); overflow-wrap: anywhere }
+    .gu-detail [aria-current] { color: var(--gu-ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--gu-accent) }
+    circle[aria-pressed=true] { stroke: var(--gu-accent); stroke-width: 3; fill: var(--gu-paper) }
+    .gu-tools input + output { flex: none; min-width: auto }
+    th button { background: transparent; padding: 0; color: inherit; border: none }
+    th button::after { content: " ↕"; opacity: .55 }
+    th[aria-sort=ascending] button::after { content: " ↑"; opacity: 1 }
+    th[aria-sort=descending] button::after { content: " ↓"; opacity: 1 }
+    [role=button]:is(:hover,:focus-visible,[aria-pressed=true]) { color: var(--gu-accent); background: var(--gu-tint) }
+    :is(button,input,[role=button]):focus-visible { outline: 2px solid var(--gu-accent); outline-offset: -2px }
+  }
+}

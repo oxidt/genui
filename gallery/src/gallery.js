@@ -1,3 +1,5 @@
+import { enhance } from "/genui.js";
+
 const $ = id => document.getElementById(id);
 const editor = $('editor');
 const card = $('card');
@@ -93,6 +95,7 @@ function update(delay = 0) {
       if (id !== revision) return;
       if (!response.ok) throw new Error(text);
       card.innerHTML = text;
+      enhance(card);
       card.inert = false;
       if (!$('formats').hidden) {
         if (current === 'compact') {
@@ -121,12 +124,6 @@ function update(delay = 0) {
         streamButton.querySelector('span').textContent = progress ? 'Start' : 'Stream';
         status(progress ? 'Each step advances the progress bar.' : 'The stream adds one row at a time.');
         return;
-      }
-      for (const range of card.querySelectorAll('input[type="range"]')) {
-        const output = range.closest('[data-genui-field]').querySelector('output');
-        output.hidden = false;
-        range.oninput = () => output.value = range.value;
-        range.oninput();
       }
       status(card.querySelector('input') ? 'Submit to preview the structured reply. Nothing is saved.' :
         card.querySelector('button') ? 'Choose a reply to simulate a chat message.' :
@@ -170,6 +167,7 @@ streamButton.onclick = async () => {
       if (activeStream !== controller || controller.signal.aborted) return;
       if (frame.error) throw new Error(frame.error);
       card.innerHTML = frame.html;
+      enhance(card);
       const {done, total} = frame.progress;
       count = card.querySelector('progress') ? '' : ' · ' + done + ' / ' + total;
       if (done === total) {

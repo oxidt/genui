@@ -1,4 +1,9 @@
 //! Views built from JSON data and list cards supplied by the application.
+/// Standalone card styles. Serve once as text/css.
+pub const STYLESHEET: &str = include_str!("web/genui.css");
+/// Optional, dependency-free ES module. Call `enhance(root)` after rendering.
+pub const INTERACTIONS: &str = include_str!("web/genui.js");
+
 pub mod blocks;
 pub mod composition;
 mod decision;

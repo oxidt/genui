@@ -102,6 +102,19 @@ async fn main() {
         .route("/submit", post(submit))
         .route("/", get(async || Html(include_str!("index.html"))))
         .route("/guide", get(async || Html(include_str!("guide.html"))))
+        .route(
+            "/genui.js",
+            get(async || {
+                (
+                    [("content-type", "text/javascript")],
+                    oxidt_genui::INTERACTIONS,
+                )
+            }),
+        )
+        .route(
+            "/genui.css",
+            get(async || ([("content-type", "text/css")], oxidt_genui::STYLESHEET)),
+        )
         .route("/prompt", get(async || oxidt_genui::prompt()))
         .route("/examples.json", get(async || EXAMPLES))
         .route(
@@ -174,6 +187,13 @@ mod tests {
                     .await
                     .unwrap();
                 assert!(html.contains(marker), "{name}: {html}");
+                assert!(html.contains("data-genui="), "{name}: {html}");
+                if matches!(name, "table" | "line" | "bar") {
+                    assert!(html.contains("data-genui-tools"));
+                }
+                if name == "survey" {
+                    assert!(html.contains("data-genui-when=\"1:1\"") && html.contains("disabled"));
+                }
             }
         }
     }

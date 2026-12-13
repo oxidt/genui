@@ -127,3 +127,42 @@ async fn rendered_fields_and_receipt_are_escaped_and_only_the_form_can_submit() 
         assert!(receipt.contains(marker), "{receipt}");
     }
 }
+
+#[test]
+fn conditional_fields_validate_the_whole_chain_and_reject_hidden_answers() {
+    let form: Form = r#"Form("Trip") {
+        Multi("Travel", ["Bus","Train"])
+        Multi("Ticket", ["Single","Return"]) when("Travel","Train")
+        Date("Back") when("Ticket","Return")
+    }"#
+    .parse()
+    .unwrap();
+    let mut pairs = vec![("field_0".into(), "Bus".into())];
+    assert_eq!(form.submit(&pairs).unwrap().answers.len(), 1);
+    pairs.push(("field_1".into(), "Return".into()));
+    assert!(form.submit(&pairs).is_err());
+    pairs[0].1 = "Train".into();
+    assert!(form.submit(&pairs).is_err());
+    pairs.push(("field_2".into(), "2030-01-02".into()));
+    assert_eq!(form.submit(&pairs).unwrap().answers.len(), 3);
+    pairs[1].1 = "Single".into();
+    assert!(form.submit(&pairs).is_err());
+    let mut json = json!(form);
+    assert_eq!(serde_json::from_value::<Form>(json.clone()).unwrap(), form);
+    json["conditions"][0]["source"] = json!(1);
+    assert!(serde_json::from_value::<Form>(json).is_err());
+    for clause in [
+        r#"when("Unknown","Train")"#,
+        r#"when("Travel","Car")"#,
+        r#"when("Days","3")"#,
+        r#"when("Travel","Bus") when("Travel","Train")"#,
+    ] {
+        assert!(
+            format!(
+                r#"Form("Test") {{ Multi("Travel",["Bus","Train"]) Range("Days",1,5) {clause} }}"#
+            )
+            .parse::<Form>()
+            .is_err()
+        );
+    }
+}

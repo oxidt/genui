@@ -65,7 +65,6 @@ pub fn ViewCard(
             }
         },
         "bar" => rsx! {
-            p { class: "mb-2 text-xs text-base-content/60", "{view.columns[1]}" }
             ul { class: "space-y-1.5",
                 for (row, value) in view.rows.iter().zip(values) {
                     li {
@@ -87,7 +86,6 @@ pub fn ViewCard(
             let (points, dots) = layout::line_points(&values);
             let label = |row: &[String]| format!("{}: {}", cell(&row[0]), row[1]);
             rsx! {
-                p { class: "mb-2 text-xs text-base-content/60", "{view.columns[1]}" }
                 svg {
                     view_box: "0 0 320 108",
                     class: "w-full",
@@ -153,8 +151,14 @@ pub fn ViewCard(
         },
     };
     rsx! {
-        figure { class: "max-w-xl rounded-xl border border-base-300 bg-base-100 p-4 text-sm",
+        figure { "data-genui": "{view.kind}", class: "max-w-xl rounded-xl border border-base-300 bg-base-100 p-4 text-sm",
             figcaption { class: "mb-3 font-medium", "{view.title}" }
+            if matches!(view.kind.as_str(), "line" | "bar") {
+                p { class: "mb-2 text-xs text-base-content/60", "{view.columns[1]}" }
+            }
+            if matches!(view.kind.as_str(), "table" | "line" | "bar") {
+                div { "data-genui-tools": "" }
+            }
             {content}
             if view.more > 0 {
                 p { class: "mt-2 text-xs text-base-content/60",
@@ -196,7 +200,7 @@ pub fn CompositionCard(
         ),
     };
     rsx! {
-        div { class,
+        div { "data-genui": "layout", class,
             if let Some(title) = title {
                 h3 { class: "font-semibold", "{title}" }
             }

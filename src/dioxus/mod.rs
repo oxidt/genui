@@ -27,7 +27,7 @@ pub fn DecisionCard(
     on_reply: Option<EventHandler<String>>,
 ) -> Element {
     rsx! {
-        fieldset { class: "min-w-0 max-w-xl rounded-xl border border-base-300 bg-base-100 p-4 text-sm",
+        fieldset { "data-genui": "decision", class: "min-w-0 max-w-xl rounded-xl border border-base-300 bg-base-100 p-4 text-sm",
             legend { class: "sr-only", "{decision.title}" }
             p { class: "font-medium", aria_hidden: "true", "{decision.title}" }
             if let Some(label) = &reply_label {
@@ -65,7 +65,7 @@ pub fn DecisionCard(
 #[component]
 pub fn ProgressCard(title: String, detail: String, progress: Progress) -> Element {
     rsx! {
-        section { class: "max-w-xl rounded-xl border border-base-300 bg-base-100 p-4 text-sm",
+        section { "data-genui": "card", class: "max-w-xl rounded-xl border border-base-300 bg-base-100 p-4 text-sm",
             div { class: "flex items-center justify-between gap-3 font-medium",
                 h3 { "{title}" }
                 span { class: "tabular-nums", "{progress.percent()}%" }
@@ -95,7 +95,7 @@ pub fn ConnectCard(
         return rsx! {};
     };
     rsx! {
-        section { class: "max-w-xl rounded-xl border border-base-300 bg-base-100 p-4 text-sm",
+        section { "data-genui": "card", class: "max-w-xl rounded-xl border border-base-300 bg-base-100 p-4 text-sm",
             h3 { class: "font-medium", {format_with(translate, title)} }
             p { class: "mt-1 mb-3 text-base-content/70",
                 {
@@ -122,7 +122,7 @@ pub fn BlockCard(
 ) -> Element {
     let Block::List(list) = block;
     rsx! {
-        figure { class: "max-w-xl rounded-xl border border-base-300 bg-base-100 text-sm",
+        figure { "data-genui": "list", class: "max-w-xl rounded-xl border border-base-300 bg-base-100 text-sm",
             figcaption { class: "px-3 pt-3 pb-2",
                 span { class: "block font-medium", "{list.title}" }
                 for note in list.notes {
@@ -186,7 +186,7 @@ pub fn BlockCard(
 #[component]
 pub fn VaultCard(request: crate::VaultRequest, on_open: Option<EventHandler<()>>) -> Element {
     rsx! {
-        section { class: "max-w-xl rounded-xl border border-base-300 bg-base-100 p-4 text-sm",
+        section { "data-genui": "card", class: "max-w-xl rounded-xl border border-base-300 bg-base-100 p-4 text-sm",
             h3 { class: "font-medium", "{request.title}" }
             p { class: "mt-1 text-base-content/70", "{request.text}" }
             p { class: "my-3 font-medium", "{request.secret_label}" }
