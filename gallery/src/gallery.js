@@ -18,6 +18,8 @@ const tabs = document.querySelectorAll('[data-card]');
 const drafts = {};
 const formats = document.querySelectorAll('[data-format]');
 let layoutFormat = 'compact';
+const interactive = ['buttons', 'survey', 'vault'];
+const isCompact = () => current === 'compact' || interactive.includes(current);
 let examples, current, timer, copyTimer, revision = 0;
 
 function status(message, error = false) {
@@ -33,15 +35,15 @@ function highlight() {
   const syntax = $('syntax');
   syntax.replaceChildren();
   let end = 0;
-  const tokens = current === 'compact'
-    ? /"(?:\\.|[^"\\\n])*"|\b(?:Card|Row|Grid|Stack|Table|Bar|Line|Figures|Compare|from|pick)\b|\d+/g
+  const tokens = isCompact()
+    ? /"(?:\\.|[^"\\\n])*"|\b(?:Card|Row|Grid|Stack|Table|Bar|Line|Figures|Compare|from|pick|Date|Range|Multi|Form|Text|Secret|Button|reply|connect_github)\b|\d+/g
     : /"(?:\\.|[^"\\\n])*"|[-\d][\d.eE+-]*|true|false|null/g;
   for (const token of code.matchAll(tokens)) {
     const span = document.createElement('span');
     span.textContent = token[0];
     syntax.append(code.slice(end, token.index), span);
     end = token.index + token[0].length;
-    if (current === 'compact' && /^[a-z]/i.test(token[0])) span.className = 'key';
+    if (isCompact() && /^[a-z]/i.test(token[0])) span.className = 'key';
     else span.className = token[0][0] !== '"' ? 'number' : /^\s*:/.test(code.slice(end)) ? 'key' : 'string';
   }
   syntax.append(code.slice(end) + '\n');
@@ -55,6 +57,7 @@ editor.onscroll = () => {
 
 // The layout drafts share one data document. Editing data previews the last layout.
 function previewBody() {
+  if (interactive.includes(current)) return JSON.stringify({[current]: editor.value});
   if ($('formats').hidden) return editor.value;
   const read = name => {
     try {
@@ -102,7 +105,17 @@ function update(delay = 0) {
           : 'Compact and JSON are separate drafts. Edit Data to change both previews.');
         return;
       }
-      const {progress, view} = JSON.parse(editor.value);
+      const {progress, view, live} = JSON.parse(previewBody());
+      if (live) {
+        streamButton.hidden = false;
+        streamButton.querySelector('span').textContent = 'Play data';
+        status('Each snapshot refreshes the same layout without a model call.');
+        return;
+      }
+      if (current === 'vault') {
+        status('Host template preview. Never paste credentials here. Only connect_github is enabled.');
+        return;
+      }
       if (progress || ['line', 'bar', 'table'].includes(view?.show?.kind)) {
         streamButton.hidden = false;
         streamButton.querySelector('span').textContent = progress ? 'Start' : 'Stream';
@@ -184,11 +197,13 @@ function select(name) {
   if (layout && name !== 'data') layoutFormat = name;
   $('formats').hidden = !layout;
   $('editor-title').hidden = layout;
-  editor.setAttribute('aria-label', {compact: 'Compact layout', json: 'JSON layout', data: 'Shared data'}[name] ?? 'JSON input');
+  const label = isCompact() ? 'Compact syntax' : 'JSON input';
+  $('editor-title').querySelector('label').textContent = label;
+  editor.setAttribute('aria-label', {compact: 'Compact layout', json: 'JSON layout', data: 'Shared data'}[name] ?? label);
   for (const button of formats) button.setAttribute('aria-pressed', button.dataset.format === name);
   for (const tab of tabs) tab.setAttribute('aria-pressed', tab.dataset.card === (layout ? 'composition' : name));
   // Keep short rows and column lists on one line.
-  editor.value = drafts[name] ?? (name === 'compact' ? examples.compact : JSON.stringify(examples[name], null, 2)
+  editor.value = drafts[name] ?? (interactive.includes(name) ? examples[name][name] : name === 'compact' ? examples.compact : JSON.stringify(examples[name], null, 2)
     .replace(/\{[^{}\[\]]*\}|\[[^{}\[\]]*\]/g,
       row => {
         const inline = row.replace(/\n +/g, ' ');
@@ -247,7 +262,7 @@ card.onsubmit = async event => {
     const response = await fetch(endpoint('/submit'), {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({form: JSON.parse(editor.value).form, pairs}),
+      body: JSON.stringify({form: current === 'survey' ? editor.value : JSON.parse(editor.value).form, pairs}),
     });
     const text = await response.text();
     if (revision !== id) return;
@@ -265,6 +280,10 @@ card.onsubmit = async event => {
   }
 };
 card.onclick = event => {
+  if (event.target.closest('[data-genui-vault]')) {
+    $('result').textContent = 'Demo only. The app opens its own vault to finish connecting.';
+    return;
+  }
   if (!event.target.closest('a')) return;
   event.preventDefault();
   $('result').textContent = 'In chat, this opens Connections to finish setup.';
@@ -279,6 +298,9 @@ async function start() {
     tab.scrollIntoView({block: 'nearest', inline: 'nearest'});
     select(tab.dataset.card === 'composition' ? layoutFormat : tab.dataset.card);
   };
-  select('line');
+  const target = location.hash.slice(1);
+  const preset = Array.from(tabs).find(tab => tab.dataset.card === target);
+  select(preset && target !== 'composition' ? target : 'compact');
+  preset?.scrollIntoView({block: 'nearest', inline: 'nearest'});
 }
 start().catch(() => status('Could not load examples. Reload the page to retry.', true));

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Component guide · Oxidt GenUI</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/gallery.css">
+</head>
+<body>
+<main class="wrap manual">
+  <a href="/">← Oxidt GenUI playground</a>
+  <h1>Component guide<span>.</span></h1>
+  <p>Pick a component to open its working example. Your edits last until you reload or leave the playground.</p>
+  <h2>Read data</h2>
+  <p>Give the host the data separately. Use the exact field names, double quotes for keys with spaces and a slash for nested keys. Append a JSON pointer to select rows. Omit it for the root.</p>
+  <pre><code>Card("Sales") {
+  Row {
+    Figures("Online", revenue) from "/online"
+    Figures("In store", revenue) from "/store"
+  }
+  Line("Orders", day, orders) from "/daily"
+}</code></pre>
+  <dl>
+    <dt><a href="/#composition">Card · Row · Stack · Grid</a></dt><dd>Give a card a title. Group its children horizontally, vertically or in aligned columns. Use up to six levels and 32 nodes in total.</dd>
+    <dt><a href="/#figures">Figures</a></dt><dd>Show one to six fields from the first row.</dd>
+    <dt><a href="/#table">Table</a></dt><dd>Choose up to six columns in display order. Up to 50 rows appear.</dd>
+    <dt><a href="/#bar">Bar</a> · <a href="/#line">Line</a></dt><dd>Use a label and a number, in that order. Choose bars for categories or a line for a sequence.</dd>
+    <dt><a href="/#compare">Compare</a></dt><dd>Start with the option name and add attributes. Compare two to four rows. Append <code>pick [0,2]</code> to select the first and third.</dd>
+    <dt><a href="/#list">List</a></dt><dd>The host supplies grouped items, badges and permitted actions as JSON.</dd>
+  </dl>
+  <h2>Ask a question</h2>
+  <pre><code>Card("Travel?") { Button("Bus", reply) Button("Train", reply) }
+
+Form("Trip") {
+  Date("Departure")
+  Multi("Travel", ["Bus", "Train"])
+  Range("Days", 1, 14)
+}</code></pre>
+  <dl>
+    <dt><a href="/#buttons">Button</a> · <a href="/#decision">Decision</a></dt><dd>Offer two to four distinct preferences. The visible label is the entire reply. Keep approvals separate.</dd>
+    <dt><a href="/#survey">Survey</a> · <a href="/#form">Form</a></dt><dd>Use one to six distinct fields. Validate submissions against the original form on the server.</dd>
+    <dt><a href="/#date">Date</a> · <a href="/#multi">Multi</a> · <a href="/#form">Range</a></dt><dd>Accept a calendar date, one or more listed choices, or an integer within inclusive bounds.</dd>
+    <dt><a href="/#vault">Vault</a> · <a href="/#connection">Connection</a></dt><dd>Only the host can supply a connection template and authorize the button. Secret describes a label. Enter credentials in the host’s separate vault UI. The playground simulates the click.</dd>
+  </dl>
+  <h2>Refresh the preview</h2>
+  <dl>
+    <dt><a href="/#composition">Stream</a></dt><dd>Reveal a layout as the model writes it. Call <code>LiveLayout::finish()</code> before saving.</dd>
+    <dt><a href="/#live">Live data</a></dt><dd>Parse once. Pass newer snapshots of the same authorized source to <code>ReactiveLayout::refresh</code>. Stale and invalid results leave the current card intact.</dd>
+    <dt><a href="/#progress">Progress</a></dt><dd>Show completed steps alongside the total.</dd>
+  </dl>
+  <h2>Teach a model</h2>
+  <p>Use <a href="/prompt">the layout guide</a> in the tool description after data arrives.
+  Pass selected view kinds to <code>prompt_for</code> for a shorter guide. Use <code>Decision::prompt()</code> or <code>Form::prompt()</code> for questions.
+  Always parse and validate the response. Return any line and column errors so the model can correct it.</p>
+</main>
+</body>
+</html>

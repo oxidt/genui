@@ -1,4 +1,18 @@
 {
+  "live": {
+    "live": {
+      "layout": "Card(\"Fulfilment\") { Figures(\"Orders sent\", sent) Bar(\"By hub\", hub, orders) from \"/hubs\" }",
+      "snapshots": [
+        {"sent": 12, "hubs": [{"hub":"Berlin","orders":8},{"hub":"Paris","orders":4}]},
+        {"sent": 23, "hubs": [{"hub":"Berlin","orders":9},{"hub":"Paris","orders":14}]},
+        {"sent": 37, "hubs": [{"hub":"Berlin","orders":22},{"hub":"Paris","orders":15}]},
+        {"sent": 49, "hubs": [{"hub":"Berlin","orders":24},{"hub":"Paris","orders":25}]}
+      ]
+    }
+  },
+  "buttons": {"buttons": "Card(\"How would you like to travel?\") {\n  Button(\"Train\", reply)\n  Button(\"Bus\", reply)\n}"},
+  "survey": {"survey": "Form(\"Plan a trip\") {\n  Date(\"Departure\")\n  Multi(\"Travel\", [\"Bus\", \"Train\"])\n  Range(\"Days\", 1, 14)\n}"},
+  "vault": {"vault": "Card(\"Connect GitHub\") {\n  Text(\"Connect your repository\")\n  Secret(\"Access token\")\n  Button(\"Connect\", connect_github)\n}"},
   "compact": "Card(\"Weekly store report\") {\n  Row {\n    Figures(\"Online\", revenue) from \"/online\"\n    Figures(\"In store\", revenue) from \"/store\"\n  }\n  Line(\"Daily orders\", day, orders) from \"/daily\"\n}",
   "composition": {
     "composition": {

@@ -6,7 +6,7 @@ use axum::{body::Body, http::StatusCode, response::IntoResponse};
 use futures_util::stream;
 use oxidt_genui::{
     composition::{LiveLayout, Node},
-    live::{LiveView, Progress},
+    live::{LiveView, Progress, ReactiveLayout},
     view::{MAX_ROWS, Show},
 };
 use serde::Deserialize;
@@ -44,7 +44,28 @@ impl Job {
     }
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Feed {
+    layout: String,
+    snapshots: Vec<Value>,
+}
+
+impl Feed {
+    pub fn start(&self) -> Result<ReactiveLayout, String> {
+        if !(1..=MAX_ROWS).contains(&self.snapshots.len()) {
+            return Err("Supply one to fifty data snapshots".into());
+        }
+        Ok(ReactiveLayout::new(
+            self.layout.parse()?,
+            0,
+            &self.snapshots[0],
+        )?)
+    }
+}
+
 enum Run {
+    Live(Box<ReactiveLayout>, Vec<Value>),
     Job(Job),
     Compact {
         live: Option<LiveLayout>,
@@ -58,6 +79,7 @@ enum Run {
 impl Run {
     fn new(example: Example) -> Result<Self, String> {
         match example {
+            Example::Live(feed) => Ok(Self::Live(Box::new(feed.start()?), feed.snapshots)),
             Example::Compact { layout, data } => {
                 // Only the replay knows the total in advance. Feed the text
                 // incrementally, just as a host would feed model deltas.
@@ -117,6 +139,13 @@ impl Run {
                 };
                 (progress, PreviewCard::Composition(snapshot))
             }
+            Self::Live(layout, snapshots) => {
+                layout.refresh(index as u64, &snapshots[index])?;
+                (
+                    Progress::new(index + 1, snapshots.len())?,
+                    PreviewCard::Composition(layout.current().clone()),
+                )
+            }
             Self::Job(job) => {
                 let progress = Progress::new(index + 1, job.steps.len())?;
                 (progress, job.card(progress))
@@ -163,6 +192,22 @@ pub async fn stream(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn live_layout_refreshes_existing_views_in_both_renderers() {
+        let examples: Value = serde_json::from_str(crate::EXAMPLES).unwrap();
+        for dioxus in [false, true] {
+            let mut run =
+                Run::new(serde_json::from_value(examples["live"].clone()).unwrap()).unwrap();
+            for (i, sent) in [12, 23, 37, 49].into_iter().enumerate() {
+                let (_, html) = run.frame(Renderer { dioxus }, i).await.unwrap();
+                assert!(
+                    html.contains(&format!(">{sent}<")) && html.contains("By hub"),
+                    "{html}"
+                );
+            }
+        }
+    }
 
     #[tokio::test]
     async fn streamed_rows_arrive_in_order_and_finish_with_the_static_card() {

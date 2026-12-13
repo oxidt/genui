@@ -28,6 +28,7 @@ pub enum PreviewCard {
     Form(Form),
     Submission(Submission),
     Connection(String),
+    Vault(oxidt_genui::VaultRequest),
 }
 
 impl PreviewCard {
@@ -61,6 +62,7 @@ impl PreviewCard {
                         ProgressCard { title, detail, progress }
                     }
                 }
+                Self::Vault(request) => rsx! { VaultCard { request } },
                 Self::Connection(service) => rsx! {
                     ConnectCard { service, chat: "main" }
                 },
@@ -77,6 +79,7 @@ impl PreviewCard {
             Self::Form(form) => form_card(&cx, form, SUBMIT.into()),
             Self::Submission(submission) => submission_card(&cx, submission),
             Self::Progress(title, detail, progress) => progress_card(&cx, title, detail, progress),
+            Self::Vault(request) => vault_card(&cx, request),
             Self::Connection(service) => connect_card(&cx, &service, "main", str::to_owned),
         };
         card.single().await.unwrap().render(&cx)

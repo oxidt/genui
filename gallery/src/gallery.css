@@ -43,7 +43,7 @@ nav button, .tool {
 }
 nav button { padding: 0 6px; gap: 4px; height: 38px; border: 1px solid var(--rule); }
 @media (901px <= width < 1320px) {
-  nav { display: grid; grid-template-columns: repeat(7, 1fr); }
+  nav { display: grid; grid-template-columns: repeat(6, 1fr); }
 }
 .tool:hover, nav button[aria-pressed=false]:hover { background: var(--wash); color: var(--ink); }
 nav [aria-pressed=true] { color: var(--paper); background: var(--ink); border-color: var(--ink); }
@@ -127,4 +127,20 @@ h2 i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-succ
 @media (forced-colors: active) {
   #syntax { display: none; }
   #editor { color: CanvasText; }
+}
+
+.intro a, .manual a { text-decoration: underline; text-underline-offset: 3px; color: var(--ink); }
+.manual { max-width: 860px; padding: 32px 0 80px; line-height: 1.65; }
+.manual h2 { font-size: 21px; margin: 32px 0 8px; }
+.manual p { color: var(--muted); margin: 8px 0; }
+.manual pre { font-size: 13px; overflow-x: auto; margin: 16px 0; padding: 18px; background: var(--wash); border-radius: 12px; }
+.manual dl { margin: 16px 0; display: grid; grid-template-columns: minmax(100px, 1fr) 3fr; }
+.manual :is(dt,dd) { border-top: 1px solid var(--rule); padding: 10px 0; }
+.manual dd { color: var(--muted); padding-left: 8px; }
+.manual dt { font-weight: 600; }
+@media (max-width: 540px) {
+  .manual dl { display: block; }
+  .manual dt { padding-bottom: 0; }
+  .manual dd { border: 0; padding: 0 0 12px; }
+  .intro a { display: block; margin-top: 6px; }
 }

@@ -104,6 +104,67 @@ let report = layout.bind(&data)?;
 On failure, return the parser's line and column or the binding error to the
 model so it can correct the layout on its next call.
 
+For a narrow request, `prompt_for(&[ViewKind::Bar, ViewKind::Table])`
+generates examples for just those views. Order and duplicates do not affect
+the guide, so the same capabilities produce a stable provider cache prefix.
+Use `Decision::prompt()` or `Form::prompt()` separately for a question.
+Keep the full guide as the default until you have tested your model.
+[Benchmark instructions and local results](BENCHMARKS.md) cover accuracy,
+time to first render and token use including retries.
+
+## Interactive syntax
+
+Parse the kind of input the host requested explicitly. For preferences,
+only `reply` is valid. The button label is the entire message.
+
+```rust
+use oxidt_genui::{Decision, form::Form};
+let question: Decision = r#"Card("Travel?") {
+    Button("Train", reply) Button("Bus", reply)
+}"#.parse().unwrap();
+let form: Form = r#"Form("Trip") {
+    Date("Departure") Multi("Travel", ["Bus","Train"]) Range("Days", 1, 14)
+}"#.parse().unwrap();
+```
+
+Render these with the existing decision and form cards. Validate submitted
+pairs with `form.submit(&pairs)` against the original server-side definition.
+
+For a connection, supply an app-owned template and the single action the
+current user may open. Never pass model output to this entry point.
+
+```rust
+use oxidt_genui::VaultRequest;
+let request = VaultRequest::parse(r#"Card("Connect GitHub") {
+    Text("Connect your repository") Secret("Access token")
+    Button("Connect", connect_github)
+}"#, "connect_github").unwrap();
+```
+
+`Secret` names the credential. The template and rendered card carry no
+credential value. Bind `dioxus::VaultCard` via `on_open` or handle the
+`[data-genui-vault]` button from `topcoat::vault_card` in the host.
+Open the approved connection UI there. The host owns authentication,
+validation and vault storage. GitHub is a playground simulation.
+
+## Refreshing an existing layout
+
+```rust
+use oxidt_genui::live::ReactiveLayout;
+use serde_json::json;
+let layout = r#"Figures("Sent", sent)"#.parse().unwrap();
+let mut live = ReactiveLayout::new(layout, 1, &json!({"sent":12})).unwrap();
+if live.refresh(2, &json!({"sent":23})).unwrap() {
+    let report = live.current(); // Pass to either composition renderer.
+}
+```
+
+Feed complete snapshots of the same authorized source in increasing revision
+order. A changed card returns `Ok(true)`. Duplicate, unchanged and older
+updates return `Ok(false)`. Invalid data returns an error and preserves the
+last good revision. Drop the instance when access ends. No model call or
+layout parsing is needed during refresh.
+
 ## Composing views
 
 Open **Layout** in the gallery to edit a weekly report. In an app, deserialize
@@ -264,6 +325,10 @@ oxidt-genui = { version = "0.1.0", registry = "oxidt", features = ["topcoat"] }
 From the repository root, run `cargo run --locked --manifest-path gallery/Cargo.toml`
 and open [the gallery](http://127.0.0.1:3101). The gallery has its own Cargo
 workspace so applications only pull in the library.
+
+Open the [component guide](http://127.0.0.1:3101/guide) for examples.
+Try **Buttons**, **Survey** or **Vault** to edit compact interactions.
+Choose **Live data → Play data** to refresh a card from four snapshots.
 
 Edit the input to render a card locally. For charts, figures, tables and
 comparisons, `view.show` selects fields from `view.data`. Switch examples

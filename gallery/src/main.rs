@@ -27,17 +27,22 @@ use serde_json::Value;
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum Example {
     Progress(stream::Job),
+    Live(stream::Feed),
     Compact { layout: String, data: Value },
     Composition { layout: Node<Show>, data: Value },
     View { show: Show, data: Value },
     Block(Block),
     Decision { title: String, choices: Vec<String> },
     Form(Form),
+    Buttons(String),
+    Survey(String),
+    Vault(String),
     Connection { service: String },
 }
 
 async fn render(renderer: Renderer, input: &str) -> Result<String, String> {
     let card = match serde_json::from_str(input).map_err(|e| e.to_string())? {
+        Example::Live(feed) => PreviewCard::Composition(feed.start()?.current().clone()),
         Example::Progress(job) => job.card(job.initial()?),
         Example::Compact { layout, data } => {
             PreviewCard::Composition(layout.parse::<Node<Show>>()?.bind(&data)?)
@@ -47,6 +52,11 @@ async fn render(renderer: Renderer, input: &str) -> Result<String, String> {
         Example::Block(block) => PreviewCard::Block(block),
         Example::Decision { title, choices } => {
             PreviewCard::Decision(Decision::new(title, choices)?)
+        }
+        Example::Buttons(text) => PreviewCard::Decision(text.parse()?),
+        Example::Survey(text) => PreviewCard::Form(text.parse()?),
+        Example::Vault(text) => {
+            PreviewCard::Vault(oxidt_genui::VaultRequest::parse(&text, "connect_github")?)
         }
         Example::Form(form) => PreviewCard::Form(form),
         Example::Connection { service } => {
@@ -64,7 +74,7 @@ const EXAMPLES: &str = include_str!("examples.json");
 // Only this stateless preview accepts the definition alongside the answers.
 #[derive(Deserialize)]
 struct Preview {
-    form: Form,
+    form: Value,
     pairs: Vec<(String, String)>,
 }
 
@@ -72,8 +82,12 @@ async fn submit(
     Query(renderer): Query<Renderer>,
     Json(preview): Json<Preview>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    let reply = preview
-        .form
+    let form: Form = match preview.form {
+        Value::String(text) => text.parse(),
+        json => serde_json::from_value(json).map_err(|e| e.to_string()),
+    }
+    .map_err(|e| (StatusCode::UNPROCESSABLE_ENTITY, e))?;
+    let reply = form
         .submit(&preview.pairs)
         .map_err(|error| (StatusCode::UNPROCESSABLE_ENTITY, error))?;
     let answers = serde_json::json!(reply.answers);
@@ -87,6 +101,8 @@ async fn main() {
         .route("/stream", post(stream::stream))
         .route("/submit", post(submit))
         .route("/", get(async || Html(include_str!("index.html"))))
+        .route("/guide", get(async || Html(include_str!("guide.html"))))
+        .route("/prompt", get(async || oxidt_genui::prompt()))
         .route("/examples.json", get(async || EXAMPLES))
         .route(
             "/gallery.js",
@@ -135,6 +151,7 @@ mod tests {
     async fn all_presets_render() {
         let examples: Value = serde_json::from_str(EXAMPLES).unwrap();
         for (name, marker) in [
+            ("live", "Fulfilment"),
             ("progress", "<progress"),
             ("composition", "Weekly store report"),
             ("line", "<polyline"),
@@ -148,6 +165,9 @@ mod tests {
             ("multi", "type=\"checkbox\""),
             ("form", "type=\"range\""),
             ("connection", "/connections?"),
+            ("buttons", "Train"),
+            ("survey", "checkbox"),
+            ("vault", "data-genui-vault"),
         ] {
             for dioxus in [false, true] {
                 let html = render(Renderer { dioxus }, &examples[name].to_string())
@@ -205,7 +225,7 @@ mod tests {
     #[tokio::test]
     async fn preview_validates_the_form_and_returns_typed_answers_and_a_receipt() {
         let examples: Value = serde_json::from_str(EXAMPLES).unwrap();
-        let form: Form = serde_json::from_value(examples["multi"]["form"].clone()).unwrap();
+        let form = examples["multi"]["form"].clone();
         let preview = Preview {
             form,
             pairs: vec![],
