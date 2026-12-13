@@ -190,6 +190,32 @@ updates return `Ok(false)`. Invalid data returns an error and preserves the
 last good revision. Drop the instance when access ends. No model call or
 layout parsing is needed during refresh.
 
+## Pinned dashboards
+
+Store a `PinnedLayout` per user in the host app. Run `refresh` before saving and
+each time the dashboard opens. It checks the layout against the current
+registry and asks the host for the data this user can read today.
+
+```rust
+use oxidt_genui::{Registry, dashboard::PinnedLayout};
+use serde_json::json;
+
+let pin = PinnedLayout {
+    source: "orders".into(),
+    layout: r#"Figures("Sent", sent)"#.into(),
+};
+let authorized_orders = json!({"sent": 23});
+let report = pin.refresh(&Registry::default(), |source| {
+    (source == "orders").then_some(&authorized_orders)
+}).unwrap();
+let saved = serde_json::to_string(&pin).unwrap();
+```
+
+The saved definition includes the opaque key and layout text, including
+titles. Keep sensitive values out of the layout. Resolve keys through the
+app's allowlist and return `None` when access ends. Clear the displayed card
+on refresh failure.
+
 ## Composing views
 
 Open **Layout** in the gallery to edit a weekly report. In an app, deserialize
@@ -394,8 +420,33 @@ With your Oxidt registry configured in Cargo, add this under `[dependencies]`.
 Omit `features` if you only need the data types and validation.
 
 ```toml
-oxidt-genui = { version = "0.4.0", registry = "oxidt", features = ["topcoat"] }
+oxidt-genui = { version = "0.5.0", registry = "oxidt", features = ["topcoat"] }
 ```
+
+## SwiftUI
+
+In Xcode, add `https://git.oxidt.com/hauju/oxidt-genui.git` at version
+`0.5.0` and link `OxidtGenUI`. Requires Swift 6, iOS 17+ or macOS 14+.
+Send resolved snapshots from the server. See `tests/fixtures/cards.json`
+for the shared Rust and Swift examples.
+
+```swift
+import SwiftUI
+import OxidtGenUI
+
+let card = try JSONDecoder().decode(OxidtGenUI.Card.self, from: data)
+let preview = CardView(card)
+```
+
+Tables support search and sorting. Charts support point selection.
+List actions stay read-only. For interactive decisions and forms, provide
+`CardView(card, onReply: sendReply, onSubmit: submitForm)`. The app receives
+the selected reply or `[(String, String)]` field pairs. Preserve repeated
+names for multiple selections and validate submissions against the original
+form on the server. Forms show only their title without a submit handler.
+Credential entry stays in the app's trusted connection flow.
+
+Run `swift test` on macOS to check native layout and decoding.
 
 ## Interactive gallery
 
@@ -409,7 +460,12 @@ Choose **Live data → Play data** to refresh a card from four snapshots.
 
 Edit the input to render a card locally. For charts, figures, tables and
 comparisons, `view.show` selects fields from `view.data`. Switch examples
-to compare drafts or reset the selected one. Reloading clears all edits.
+to compare drafts or reset the selected one. Reloading clears draft edits.
+
+Choose **Layout → Compact → Pin layout** to save up to six definitions in
+this browser. Edit **Data** and select **Refresh from Data** to update the
+dashboard. Reloading keeps pins and restores the sample data. **Unpin**
+removes the saved definition.
 
 Use the **Topcoat** and **Dioxus** buttons to compare server-rendered HTML
 from the same draft. Switching renderers cancels the current stream and

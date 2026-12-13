@@ -12,6 +12,7 @@ for (const name of ['topcoat', 'dioxus']) {
     if (name === renderer) return;
     $(renderer).setAttribute('aria-pressed', false);
     renderer = name;
+    renderPins();
     $(name).setAttribute('aria-pressed', true);
     update();
   };
@@ -38,7 +39,7 @@ function highlight() {
   syntax.replaceChildren();
   let end = 0;
   const tokens = isCompact()
-    ? /"(?:\\.|[^"\\\n])*"|\b(?:Card|Row|Grid|Stack|Table|Bar|Line|Figures|Compare|from|pick|Date|Range|Multi|Form|Text|Secret|Button|reply|connect_github)\b|\d+/g
+    ? /"(?:\\.|[^"\\\n])*"|\b(?:Card|Row|Grid|Stack|Auto|Orders|Table|Bar|Line|Figures|Compare|from|pick|Date|Range|Multi|Form|Text|Secret|Button|reply|connect_github)\b|\d+/g
     : /"(?:\\.|[^"\\\n])*"|[-\d][\d.eE+-]*|true|false|null/g;
   for (const token of code.matchAll(tokens)) {
     const span = document.createElement('span');
@@ -77,6 +78,7 @@ function previewBody() {
 function update(delay = 0) {
   activeStream?.abort();
   activeStream = null;
+  $('pin').hidden = true;
   streamButton.hidden = true;
   streamButton.classList.remove('running');
   $('run-state').textContent = '';
@@ -99,6 +101,7 @@ function update(delay = 0) {
       card.inert = false;
       if (!$('formats').hidden) {
         if (current === 'compact') {
+          $('pin').hidden = false;
           streamButton.hidden = false;
           streamButton.querySelector('span').textContent = 'Stream';
         }
@@ -287,6 +290,63 @@ card.onclick = event => {
   $('result').textContent = 'In chat, this opens Connections to finish setup.';
 };
 
+// This demo has one authorized source. Save definitions, never result rows.
+const key = "genui.store.pins.v1";
+let pins = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(key));
+  if (Array.isArray(saved)) pins = saved.filter(pin => pin?.source === "store" && typeof pin.layout === "string").slice(0, 6);
+} catch { /* Storage can be disabled. Previews still work. */ }
+
+function savePins(next) {
+  try {
+    localStorage.setItem(key, JSON.stringify(next));
+    pins = next;
+    renderPins();
+    return true;
+  } catch {
+    status("Allow browser storage to save layouts.", true);
+    return false;
+  }
+}
+
+$('pin').onclick = () => {
+  if (pins.some(pin => pin.layout === editor.value)) return status("Already pinned.");
+  if (pins.length === 6) return status("Remove a pin first. This demo holds six.", true);
+  if (savePins([...pins, {source: "store", layout: editor.value}])) {
+    $('dashboard').scrollIntoView({block: "start"});
+  }
+};
+$('refresh').onclick = renderPins;
+function renderPins() {
+  $('dashboard').hidden = !pins.length;
+  $('pins').replaceChildren();
+  for (const pin of pins) {
+    const item = document.createElement('article');
+    const body = document.createElement('div');
+    body.textContent = "Refreshing…";
+    const remove = document.createElement('button');
+    remove.className = 'tool';
+    remove.textContent = "Unpin";
+    remove.onclick = () => savePins(pins.filter(other => other !== pin));
+    item.append(body, remove);
+    $('pins').append(item);
+    refreshPin(pin, body);
+  }
+}
+
+async function refreshPin(pin, body) {
+  try {
+    const data = drafts.data === undefined ? examples.data : JSON.parse(drafts.data);
+    const response = await fetch(endpoint('/preview'), {method: 'POST', body: JSON.stringify({pinned: {pin, data}})});
+    if (!response.ok) throw Error(await response.text());
+    body.innerHTML = await response.text();
+    enhance(body);
+  } catch (error) {
+    body.textContent = 'Could not refresh. ' + error.message;
+  }
+}
+
 async function start() {
   examples = await (await fetch('/examples.json')).json();
   examples.json = examples.composition.composition.layout;
@@ -296,6 +356,7 @@ async function start() {
     tab.scrollIntoView({block: 'nearest', inline: 'nearest'});
     select(tab.dataset.card === 'composition' ? layoutFormat : tab.dataset.card);
   };
+  renderPins();
   const target = location.hash.slice(1);
   const preset = Array.from(tabs).find(tab => tab.dataset.card === target);
   select(preset && target !== 'composition' ? target : 'compact');

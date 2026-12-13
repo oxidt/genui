@@ -53,6 +53,7 @@
       <section class="pane">
         <div class="toolbar">
           <h2><i></i>Live preview</h2>
+          <button id="pin" class="tool" hidden>Pin layout</button>
           <button id="stream" class="tool" hidden>
             <svg viewBox="0 0 24 24"><path d="M6 4v16l13-8Z"/></svg>
             <svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/></svg>
@@ -103,6 +104,14 @@
         <p id="status" role="status">Loading examples…</p>
       </section>
     </div>
+    <section id="dashboard" hidden>
+      <div class="toolbar">
+        <h2>Pinned layouts</h2>
+        <button id="refresh" class="tool">Refresh from Data</button>
+      </div>
+      <p>Saved in this browser. Refresh uses the current Data draft. Only layout text is saved.</p>
+      <div id="pins"></div>
+    </section>
   </main>
 </body>
 </html>

@@ -1,7 +1,8 @@
 [package]
 name = "oxidt-genui"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
+exclude = ["swift/", "Package.swift"]
 license = "MIT"
 description = "Typed, data-backed cards with optional Topcoat and Dioxus rendering"
 links = "oxidt_genui"

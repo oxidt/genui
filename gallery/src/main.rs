@@ -28,16 +28,34 @@ use serde_json::Value;
 enum Example {
     Progress(stream::Job),
     Live(stream::Feed),
-    Compact { layout: String, data: Value },
-    Composition { layout: Node<Show>, data: Value },
-    View { show: Show, data: Value },
+    Compact {
+        layout: String,
+        data: Value,
+    },
+    Pinned {
+        pin: oxidt_genui::dashboard::PinnedLayout,
+        data: Value,
+    },
+    Composition {
+        layout: Node<Show>,
+        data: Value,
+    },
+    View {
+        show: Show,
+        data: Value,
+    },
     Block(Block),
-    Decision { title: String, choices: Vec<String> },
+    Decision {
+        title: String,
+        choices: Vec<String>,
+    },
     Form(Form),
     Buttons(String),
     Survey(String),
     Vault(String),
-    Connection { service: String },
+    Connection {
+        service: String,
+    },
 }
 
 fn registry() -> oxidt_genui::Registry {
@@ -52,6 +70,9 @@ async fn render(renderer: Renderer, input: &str) -> Result<String, String> {
     let card = match serde_json::from_str(input).map_err(|e| e.to_string())? {
         Example::Live(feed) => PreviewCard::Composition(feed.start()?.current().clone()),
         Example::Progress(job) => job.card(job.initial()?),
+        Example::Pinned { pin, data } => PreviewCard::Composition(
+            pin.refresh(&registry(), |key| (key == "store").then_some(&data))?,
+        ),
         Example::Compact { layout, data } => {
             PreviewCard::Composition(registry().parse(&layout)?.bind(&data)?)
         }
@@ -167,6 +188,27 @@ async fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn pins_use_current_store_data_and_reject_other_sources() {
+        let mut request = serde_json::json!({"pinned": {
+            "pin": {"source":"store", "layout":r#"Figures("Sent", count)"#},
+            "data":{"count": 321}
+        }});
+        for count in [321, 555] {
+            request["pinned"]["data"]["count"] = count.into();
+            let html = render(Renderer::default(), &request.to_string())
+                .await
+                .unwrap();
+            assert!(html.contains(&count.to_string()));
+        }
+        request["pinned"]["pin"]["source"] = "other".into();
+        assert!(
+            render(Renderer::default(), &request.to_string())
+                .await
+                .is_err()
+        );
+    }
 
     #[tokio::test]
     async fn all_presets_render() {

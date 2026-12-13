@@ -1,0 +1,16 @@
+[
+  {"layout":{"card":{"title":"Schedule","children":[{"row":[
+    {"view":{"kind":"figures","title":"Open","columns":["Count"],"rows":[["3"]]}},
+    {"view":{"kind":"line","title":"Visits","columns":["Day","Count"],"rows":[["Mon","5"],["Tue","9"]]}}
+  ]}]}}},
+  {"view":{"kind":"table","title":"Dates","columns":["Day","Event"],"rows":[["Mon","Swim"]]}},
+  {"view":{"kind":"bar","title":"Trips","columns":["Route","Count"],"rows":[["Rail","12"],["Bus","4"]]}},
+  {"view":{"kind":"compare","title":"Options","columns":["Route","Time"],"rows":[["Rail","1h"],["Bus","3h"]]}},
+  {"block":{"kind":"list","title":"Mail","groups":[{"items":[{"title":"Lesson","time":"09:00","status":"changed"}]}]}},
+  {"decision":{"title":"Travel?","choices":["Train","Bus"]}},
+  {"form":{"title":"Plan","fields":[
+    {"kind":"multi","label":"Transport","choices":["Train","Bus"]},
+    {"kind":"date","label":"Departure"},
+    {"kind":"range","label":"Days","min":1,"max":14}
+  ],"conditions":[{"field":1,"source":0,"choice":0}]}}
+]

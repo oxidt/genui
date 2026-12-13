@@ -6,6 +6,7 @@ pub const INTERACTIONS: &str = include_str!("web/genui.js");
 
 pub mod blocks;
 pub mod composition;
+pub mod dashboard;
 mod decision;
 #[cfg(feature = "dioxus")]
 pub mod dioxus;

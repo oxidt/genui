@@ -144,3 +144,10 @@ h2 i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-succ
   .manual dd { border: 0; padding: 0 0 12px; }
   .intro a { display: block; margin-top: 6px; }
 }
+
+#dashboard { padding-bottom: 3rem }
+#dashboard > p { font-size: .875rem; color: var(--muted); margin: .5rem 0 1rem }
+#pins { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,26rem),1fr)); gap: 1rem }
+#pins article { min-width: 0 }
+#pins button.tool { margin-top: .5rem; border: 1px solid var(--rule) }
+#pin { border: 1px solid var(--rule) }
