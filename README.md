@@ -451,7 +451,7 @@ With your Oxidt registry configured in Cargo, add this under `[dependencies]`.
 Omit `features` if you only need the data types and validation.
 
 ```toml
-oxidt-genui = { version = "0.5.1", registry = "oxidt", features = ["topcoat"] }
+oxidt-genui = { version = "0.6.0", registry = "oxidt", features = ["topcoat"] }
 ```
 
 ## SwiftUI
