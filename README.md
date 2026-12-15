@@ -285,9 +285,11 @@ a fresh snapshot resets these controls. The module makes no requests.
 - Tables filter the displayed rows. Click a heading to cycle through
   ascending, descending and original order. Numeric strings sort by value.
 - Hover or focus a chart point to inspect it. Click, Space or Enter pins
-  the point and shows adjacent values. Zoom from 1× to 4× and scroll.
+  the value above the chart. Escape clears it. Charts with more than five points offer
+  horizontal zoom up to 4×. Pin a line point to center it while zooming.
+  Drag or scroll to pan, then choose **Reset zoom** to fit the chart.
 - Pass translated labels as the second argument, for example
-  `enhance(container, {filter: "Filtern", inspect: "Wert auswählen", zoomIn: "Vergrößern", zoomOut: "Verkleinern"})`.
+  `enhance(container, {filter: "Filtern", inspect: "Wert auswählen", zoomIn: "Vergrößern", zoomOut: "Verkleinern", resetZoom: "Zoom zurücksetzen"})`.
 
 Static views, ordinary forms and host actions still work without this module.
 Keep form submission and authorization in the host.

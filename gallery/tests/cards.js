@@ -48,19 +48,40 @@
       for (const name of ["bar", "line"]) {
         await render(name);
         const point = el('[role="button"]');
+        const heightBefore = root.offsetHeight;
         point.dispatchEvent(new Event("pointerenter"));
         check(el("output").value === point.getAttribute("aria-label"), "inspect");
         point.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter"}));
         point.dispatchEvent(new Event("pointerleave"));
         check(point.getAttribute("aria-pressed") === "true", "pin");
-        check(el(".gu-detail [aria-current]").textContent === point.getAttribute("aria-label"), "details");
+        check(el("output").value === point.getAttribute("aria-label") && root.offsetHeight === heightBefore, "stable pinned readout");
+        if (name === "line") {
+          const style = getComputedStyle(point);
+          check(style.fill !== style.stroke && style.r === "6px", "selected point stays visible");
+          check(el(".gu-axis").textContent.includes("134") && el(".gu-scroll text").textContent === "Mon", "line axes");
+        }
         point.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowRight"}));
         check(shadow.activeElement === el('[role="button"][tabindex="0"]') && shadow.activeElement !== point, "roving focus");
         shadow.activeElement.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape"}));
-        check(el(".gu-detail").hidden, "unpin");
-        el('[aria-label="Zoom in"]').click();
+        check(point.getAttribute("aria-pressed") === "false" && el("output").value === "Select a value", "unpin");
+        const plus = el('[aria-label="Zoom in"]');
+        if (name === "bar") {
+          check(!plus, "no zoom on short series");
+          continue;
+        }
         const scroll = el(".gu-scroll");
+        const svg = el(".gu-scroll svg");
+        const height = svg.clientHeight;
+        const middle = svg.querySelector("circle:nth-of-type(4)");
+        middle.dispatchEvent(new MouseEvent("click"));
+        plus.click();
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         check(scroll.scrollWidth > scroll.clientWidth && root.scrollWidth <= 320, "zoom");
+        check(svg.clientHeight === height && middle.getBoundingClientRect().width === 12, "fixed height and point size");
+        const center = scroll.getBoundingClientRect().left + scroll.clientWidth / 2;
+        check(Math.abs(middle.getBoundingClientRect().left + 6 - center) < 2, "center pinned point");
+        el(".gu-tools button:last-child").click();
+        check(scroll.scrollLeft === 0 && scroll.scrollWidth === scroll.clientWidth, "reset zoom");
       }
       await render("survey");
       const train = el('input[value="Train"]');

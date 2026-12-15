@@ -79,13 +79,19 @@
     .gu-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-bottom: .625rem }
     .gu-tools input, .gu-tools output { flex: 1; min-width: 6rem; overflow-wrap: anywhere }
     .gu-tools output { color: var(--gu-muted); font-variant-numeric: tabular-nums }
-    .gu-detail { list-style: none; padding: 0; margin: .75rem 0 0; display: flex; flex-wrap: wrap; gap: .5rem; font-size: .75rem; color: var(--gu-muted) }
-    .gu-detail li { flex: 1 1 6rem; padding: .5rem; border-radius: .5rem; background: var(--gu-tint); overflow-wrap: anywhere }
-    .gu-detail [aria-current] { color: var(--gu-ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--gu-accent) }
-    circle[aria-pressed=true] { stroke: var(--gu-accent); stroke-width: 3; fill: var(--gu-paper) }
+    :scope[data-genui="line"] circle[aria-pressed=true] {
+      r: 6px; fill: var(--gu-accent); stroke: var(--gu-paper); stroke-width: 2;
+    }
+    :scope[data-genui="line"]:has(.gu-plot) > svg + p { display: none }
+    .gu-plot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem }
+    .gu-axis { display: grid; text-align: end; font-size: .75rem; color: var(--gu-muted); font-variant-numeric: tabular-nums }
+    .gu-axis span { grid-area: 1 / 1; align-self: start; position: relative; transform: translateY(-50%) }
+    .gu-plot text { text-anchor: middle; font-size: .75rem; fill: var(--gu-muted) }
+    .gu-pan { cursor: grab; user-select: none }
+    .gu-plot circle:focus:not(:focus-visible) { outline: none }
+    .gu-pan:active { cursor: grabbing }
     @media (forced-colors: active) {
       [aria-pressed=true], button:focus-visible, [role=button]:focus-visible { outline: 2px solid Highlight }
-      .gu-detail [aria-current] { border: 2px solid Highlight }
     }
     .gu-tools input + output { flex: none; min-width: auto }
     th button { background: transparent; padding: 0; color: inherit; border: none }

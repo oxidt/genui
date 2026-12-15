@@ -60,31 +60,135 @@ function tableControls(table, tools, labels) {
   });
 }
 
+function pointX(width, index, count) {
+  return count === 1 ? width / 2 : 16 + (width - 32) * index / (count - 1);
+}
+
+// The renderers end every point title with ": " and the raw numeric value.
+// Keep the value axis outside the scrolling plot and draw in CSS pixels so
+// horizontal zoom never stretches the dots, strokes or labels.
+function lineAxes(chart, points, names) {
+  const scroll = chart.parentElement;
+  const plot = element("div", undefined, "gu-plot");
+  const axis = element("div", undefined, "gu-axis");
+  scroll.replaceWith(plot);
+  plot.append(axis, scroll);
+  const values = names.map(name => Number(name.slice(name.lastIndexOf(": ") + 2)));
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const ticks = [high];
+  if (high !== low) {
+    // Round only the inner grid lines, keeping the exact range of the data.
+    const step = (high - low) / 3;
+    const decimals = Math.min(100, Math.max(0, -Math.floor(Math.log10(step))));
+    ticks.push(Number((high - step).toFixed(decimals)), Number((low + step).toFixed(decimals)), low);
+  }
+  const yAt = value => low === high ? 76 : 12 + 128 * (high - value) / (high - low);
+  const grid = chart.querySelector("line");
+  chart.removeAttribute("viewBox");
+  chart.style.height = "176px";
+  for (const value of ticks) {
+    const label = element("span", String(value));
+    const y = yAt(value);
+    label.style.top = y + "px";
+    axis.append(label);
+    const rule = grid.cloneNode();
+    rule.setAttribute("x1", "0");
+    rule.setAttribute("x2", "100%");
+    rule.setAttribute("y1", y);
+    rule.setAttribute("y2", y);
+    grid.before(rule);
+  }
+  grid.remove();
+  const labels = names.map(name => {
+    const text = document.createElementNS(chart.namespaceURI, "text");
+    text.textContent = name.slice(0, name.lastIndexOf(": "));
+    text.setAttribute("y", 166);
+    text.setAttribute("aria-hidden", "true");
+    chart.append(text);
+    return text;
+  });
+  const draw = () => {
+    const width = chart.clientWidth;
+    if (!width) return;
+    const sizes = labels.map(text => text.getComputedTextLength());
+    let nextLabel = 0;
+    const coordinates = points.map((point, i) => {
+      const x = pointX(width, i, points.length);
+      const y = yAt(values[i]);
+      point.setAttribute("cx", x);
+      point.setAttribute("cy", y);
+      const text = labels[i];
+      const size = sizes[i];
+      const center = Math.max(size / 2, Math.min(x, width - size / 2));
+      text.setAttribute("x", center);
+      const fits = center - size / 2 >= nextLabel && size <= width;
+      text.style.visibility = fits ? "" : "hidden";
+      if (fits) nextLabel = center + size / 2 + 6;
+      return x + "," + y;
+    });
+    chart.querySelector("polyline").setAttribute("points", coordinates.join(" "));
+  };
+  const observer = new ResizeObserver(draw);
+  observer.observe(chart);
+  draw();
+  return observer;
+}
+
+function dragToPan(scroll) {
+  // Touch scrolling is native. Capture a mouse drag only after it moves,
+  // so a click on a point still pins it.
+  scroll.onpointerdown = event => {
+    if (event.pointerType !== "mouse" || event.button || scroll.scrollWidth <= scroll.clientWidth) return;
+    const start = event.clientX;
+    const left = scroll.scrollLeft;
+    scroll.onpointermove = move => {
+      if (move.buttons !== 1 || move.pointerId !== event.pointerId) return;
+      if (Math.abs(start - move.clientX) < 4 && !scroll.hasPointerCapture(event.pointerId)) return;
+      scroll.setPointerCapture(event.pointerId);
+      scroll.scrollLeft = left + start - move.clientX;
+    };
+    scroll.onpointerup = scroll.onpointercancel = scroll.onpointerleave = () => {
+      scroll.onpointermove = null;
+    };
+  };
+}
+
 function chartControls(chart, tools, labels) {
   const line = chart.localName === "svg";
   const points = [...chart.querySelectorAll(line ? "circle" : "li")];
   const names = points.map(p => line ? p.querySelector("title").textContent : p.title);
   const output = element("output");
-  // Show the selected data point in context using only rows already on screen.
-  const detail = element("ol", undefined, "gu-detail");
-  detail.hidden = true;
   let pinned = -1;
   let scale = 1;
   const show = i => { output.value = names[i] ?? labels.inspect ?? "Select a value"; };
-  const zoom = step => {
-    scale = Math.max(1, Math.min(4, scale + step));
-    chart.style.width = scale * 100 + "%";
-    minus.disabled = scale === 1;
-    plus.disabled = scale === 4;
-    if (pinned >= 0) points[pinned].scrollIntoView({block: "nearest", inline: "center"});
-  };
-  const minus = button("−", () => zoom(-1));
-  const plus = button("+", () => zoom(1));
-  minus.setAttribute("aria-label", labels.zoomOut ?? "Zoom out");
-  plus.setAttribute("aria-label", labels.zoomIn ?? "Zoom in");
-  tools.append(output, minus, plus);
+  tools.append(output);
   show(-1);
-  zoom(0);
+  const scroll = chart.parentElement;
+  const axes = line ? lineAxes(chart, points, names) : null;
+  if (points.length > 5) {
+    const minus = button("−", () => zoom(scale - 1));
+    const plus = button("+", () => zoom(scale + 1));
+    const reset = button(labels.resetZoom ?? "Reset zoom", () => zoom(1));
+    minus.setAttribute("aria-label", labels.zoomOut ?? "Zoom out");
+    plus.setAttribute("aria-label", labels.zoomIn ?? "Zoom in");
+    tools.append(minus, plus, reset);
+    function zoom(next) {
+      const center = scroll.clientWidth / 2;
+      const anchor = (scroll.scrollLeft + center) / chart.clientWidth;
+      scale = next;
+      chart.style.width = scale * 100 + "%";
+      const focus = line && pinned >= 0 ? pointX(chart.clientWidth, pinned, points.length)
+        : anchor * chart.clientWidth;
+      scroll.scrollLeft = focus - center;
+      scroll.classList.toggle("gu-pan", scale > 1);
+      minus.disabled = scale === 1;
+      plus.disabled = scale === 4;
+      reset.hidden = scale === 1;
+    }
+    zoom(1);
+    dragToPan(scroll);
+  }
   chart.setAttribute("role", "group");
   chart.setAttribute("aria-label", tools.closest("figure").querySelector("figcaption").textContent);
   // One tab stop per chart. Arrow keys move between individual data points.
@@ -104,15 +208,6 @@ function chartControls(chart, tools, labels) {
       pinned = pinned === i ? -1 : i;
       point.setAttribute("aria-pressed", String(pinned === i));
       show(pinned);
-      detail.replaceChildren();
-      detail.hidden = pinned === -1;
-      if (pinned >= 0) {
-        for (let j = Math.max(0, i - 1); j <= Math.min(i + 1, points.length - 1); j++) {
-          const item = element("li", names[j]);
-          if (j === i) item.setAttribute("aria-current", "true");
-          detail.append(item);
-        }
-      }
     };
     point.onkeydown = event => {
       const last = points.length - 1;
@@ -128,7 +223,7 @@ function chartControls(chart, tools, labels) {
       event.preventDefault();
     };
   });
-  return detail;
+  return axes;
 }
 
 function resetForm(event) {
@@ -185,11 +280,13 @@ export function enhance(root, labels = {}) {
     const copy = source.cloneNode(true);
     scroll.append(copy);
     slot.replaceChildren(tools, scroll);
+    let axes;
     if (table) tableControls(copy.querySelector("table"), tools, labels);
-    else slot.append(chartControls(copy, tools, labels));
+    else axes = chartControls(copy, tools, labels);
     source.style.display = "none";
     const reset = () => {
       observer.disconnect();
+      axes?.disconnect();
       source.style.removeProperty("display");
       slot.replaceChildren();
       mounted.delete(card);
