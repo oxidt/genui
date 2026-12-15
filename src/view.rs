@@ -46,7 +46,7 @@ pub struct View {
     /// Rows the data held past [`MAX_ROWS`], not shown.
     #[serde(default)]
     pub more: usize,
-    /// Key figures only: a Lucide icon name per column, such as
+    /// Key figures only: an Oxidt icon name per column, such as
     /// "thermometer", or "" for none. Picked here from the field and its
     /// value, so every renderer shows the same.
     #[serde(default)]

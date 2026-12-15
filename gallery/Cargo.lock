@@ -1172,9 +1172,10 @@ checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
 
 [[package]]
 name = "oxidt-genui"
-version = "0.5.1"
+version = "0.6.1"
 dependencies = [
  "dioxus",
+ "oxidt-icons",
  "serde",
  "serde_json",
  "topcoat",
@@ -1198,6 +1199,12 @@ dependencies = [
  "topcoat",
  "topcoat-tailwind",
 ]
+
+[[package]]
+name = "oxidt-icons"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ae4884f7c40eea9b6b9e433625067c3492828f49b84afbc4131c31f9b1bcf54c"
 
 [[package]]
 name = "oxidt-ui"

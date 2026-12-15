@@ -18,17 +18,12 @@ pub fn ViewCard(
                     div {
                         dd { class: "flex items-center gap-1.5 text-2xl font-semibold",
                             if let Some(body) = view.icons.get(i).and_then(|name| icons::figure(name)) {
-                                // Only static Lucide paths from the crate's allowlist.
+                                // Only static Oxidt paths from the crate's allowlist.
                                 svg {
                                     class: "text-base-content/50",
                                     width: "18",
                                     height: "18",
-                                    view_box: "0 0 24 24",
-                                    fill: "none",
-                                    stroke: "currentColor",
-                                    stroke_width: "2",
-                                    stroke_linecap: "round",
-                                    stroke_linejoin: "round",
+                                    view_box: "0 0 20 20",
                                     "aria-hidden": "true",
                                     dangerous_inner_html: body,
                                 }

@@ -1,6 +1,6 @@
 [package]
 name = "oxidt-genui"
-version = "0.6.0"
+version = "0.6.1"
 edition = "2024"
 exclude = ["swift/", "Package.swift"]
 license = "MIT"
@@ -10,10 +10,11 @@ repository = "https://github.com/oxidt/genui"
 publish = ["oxidt", "tohau"]
 
 [features]
-dioxus = ["dep:dioxus"]
-topcoat = ["dep:topcoat"]
+dioxus = ["dep:dioxus", "dep:oxidt-icons"]
+topcoat = ["dep:topcoat", "dep:oxidt-icons"]
 
 [dependencies]
+oxidt-icons = { version = "0.1", optional = true }
 dioxus = { version = "0.7", default-features = false, features = ["macro", "html", "signals", "hooks"], optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
