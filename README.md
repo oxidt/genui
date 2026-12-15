@@ -447,12 +447,14 @@ Render a validated snapshot with `composition_card` or `CompositionCard`.
 
 ## Installation
 
-With your Oxidt registry configured in Cargo, add this under `[dependencies]`.
+Add the public Git tag under `[dependencies]`.
 Omit `features` if you only need the data types and validation.
 
 ```toml
-oxidt-genui = { version = "0.6.0", registry = "oxidt", features = ["topcoat"] }
+oxidt-genui = { git = "https://github.com/oxidt/genui", tag = "v0.6.1", features = ["topcoat"] }
 ```
+
+The Topcoat and Dioxus renderers use [Oxidt Icons](https://github.com/oxidt/oxidt-icons) for weather and location symbols.
 
 ## SwiftUI
 
