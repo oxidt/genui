@@ -1,4 +1,6 @@
 //! Topcoat views. Apps supply their own translations, date formatting and actions.
+mod charts;
+pub use charts::chart_card;
 mod form;
 pub use form::{form_card, submission_card};
 mod list;

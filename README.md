@@ -23,6 +23,24 @@ when the turn ends. The final message decodes as `Card::Layout(report)`.
 Only deserialize snapshots from the trusted host. Model input must go
 through `Node<Show>` and data binding.
 
+## Time series, heatmaps and waterfalls
+
+With the `topcoat` feature, use `topcoat::chart_card(cx, chart, cell_link)`
+and serve `STYLESHEET`. Supply a typed `charts::Chart` from trusted data.
+
+- `Lines` shares a scale across up to four series. Provide one value per
+  equally spaced label, using `None` to leave a gap. Focus a column for values.
+- `Heatmap` takes counts by band and column. For a populated cell the host
+  callback receives `(column, band)` indices and returns a local path such
+  as `Some(format!("/runs?hour={column}&band={band}"))`. Use `|_, _| None`
+  for a read-only chart.
+- `Waterfall` uses nanosecond offsets from a shared start, in display order.
+  Expand any row to inspect timing, status and host-provided detail.
+
+All three work without JavaScript. Check `chart.valid()` before rendering
+to catch inconsistent dimensions, missing samples across all series and
+intervals outside the chart duration.
+
 ## Compact layouts
 
 Open **Layout → Compact** in the gallery. Use **Data** to edit the result

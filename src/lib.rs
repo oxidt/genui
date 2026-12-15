@@ -5,6 +5,7 @@ pub const STYLESHEET: &str = include_str!("web/genui.css");
 pub const INTERACTIONS: &str = include_str!("web/genui.js");
 
 pub mod blocks;
+pub mod charts;
 pub mod composition;
 pub mod dashboard;
 mod decision;
