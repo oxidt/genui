@@ -6,7 +6,7 @@ exclude = ["swift/", "Package.swift"]
 license = "MIT"
 description = "Typed, data-backed cards with optional Topcoat and Dioxus rendering"
 links = "oxidt_genui"
-repository = "https://ci.oxidt.com/repos/hauju/oxidt-genui"
+repository = "https://github.com/oxidt/genui"
 publish = ["oxidt", "tohau"]
 
 [features]
