@@ -34,10 +34,13 @@ and serve `STYLESHEET`. Supply a typed `charts::Chart` from trusted data.
   callback receives `(column, band)` indices and returns a local path such
   as `Some(format!("/runs?hour={column}&band={band}"))`. Use `|_, _| None`
   for a read-only chart.
+- `Dependencies` draws directed edges grouped by source. Supply metric and detail
+  text for each destination. The link callback receives the original edge index
+  and zero, so a grouped or cyclic map still links to the right detail view.
 - `Waterfall` uses nanosecond offsets from a shared start, in display order.
   Expand any row to inspect timing, status and host-provided detail.
 
-All three work without JavaScript. Check `chart.valid()` before rendering
+These charts work without JavaScript. Check `chart.valid()` before rendering
 to catch inconsistent dimensions, missing samples across all series and
 intervals outside the chart duration.
 

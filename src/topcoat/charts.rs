@@ -1,7 +1,8 @@
 use super::*;
 use crate::charts::{Chart, Series};
 
-/// Heatmap links are supplied by the host (column, band), never taken from the chart payload.
+/// The host supplies links for heatmap cells (column, band) and dependencies
+/// (edge index in the original input, 0). The chart payload contains no URLs.
 /// Return None for a read-only cell. Only same-site, absolute paths are accepted.
 pub fn chart_card<'a>(
     cx: &'a Cx,
@@ -11,6 +12,14 @@ pub fn chart_card<'a>(
     if !chart.valid() {
         return Child::new(view! { <p>"No chart data"</p> });
     }
+    let link = move |column, row| {
+        cell_link(column, row).filter(|p| {
+            p.starts_with('/')
+                && !p.starts_with("//")
+                && !p.contains('\\')
+                && !p.chars().any(char::is_control)
+        })
+    };
     match chart {
         Chart::Lines {
             title,
@@ -123,12 +132,7 @@ pub fn chart_card<'a>(
                                 for (col, count) in b.counts.iter().enumerate() {
                                     if *count > 0 {
                                         <a
-                                            href=(cell_link(col, row).filter(
-                                                |p| p.starts_with('/')
-                                                        && !p[1..].starts_with('/')
-                                                        && !p.contains('\\')
-                                                        && !p.chars().any(char::is_control),
-                                            ))
+                                            href=(link(col, row))
                                             tabindex="0"
                                             style=(format!(
                                                 "--level:{:.2}%",
@@ -159,6 +163,48 @@ pub fn chart_card<'a>(
                             }
                         </div>
                     </div>
+                </figure>
+            })
+        }
+        Chart::Dependencies { title, edges } => {
+            // Keep each caller once and retain the original indices for drill-down.
+            let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
+            for (index, edge) in edges.iter().enumerate() {
+                if let Some((_, indices)) = groups.iter_mut().find(|(name, _)| *name == edge.source)
+                {
+                    indices.push(index);
+                } else {
+                    groups.push((edge.source.clone(), vec![index]));
+                }
+            }
+            Child::new(view! {
+                <figure data-genui="dependencies">
+                    <figcaption>(&title)</figcaption>
+                    for (source, indices) in &groups {
+                        <div class="gu-fan">
+                            <strong>(&source)</strong>
+                            <ul>
+                                for &i in indices {
+                                    <li
+                                        data-highlight=(edges[i].highlighted.then_some("true"))
+                                    >
+                                        <a
+                                            href=(link(i, 0))
+                                            aria-current=(edges[i].selected.then_some("true"))
+                                        >
+                                            <span class="sr-only">
+                                                (source)
+                                                " → "
+                                            </span>
+                                            <b>(&edges[i].target)</b>
+                                            <span class="gu-metric">(&edges[i].metric)</span>
+                                            <small>(&edges[i].detail)</small>
+                                        </a>
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                    }
                 </figure>
             })
         }

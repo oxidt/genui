@@ -17,6 +17,11 @@ pub enum Chart {
         labels: Vec<String>,
         bands: Vec<Band>,
     },
+    /// Directed connections, grouped by source when displayed.
+    Dependencies {
+        title: String,
+        edges: Vec<Dependency>,
+    },
     /// Intervals in display order, relative to a common origin.
     Waterfall {
         title: String,
@@ -36,6 +41,16 @@ pub struct Series {
 pub struct Band {
     pub label: String,
     pub counts: Vec<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Dependency {
+    pub source: String,
+    pub target: String,
+    pub metric: String,
+    pub detail: String,
+    pub highlighted: bool,
+    pub selected: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -65,6 +80,12 @@ impl Chart {
                 (1..=256).contains(&labels.len())
                     && (1..=32).contains(&bands.len())
                     && bands.iter().all(|b| b.counts.len() == labels.len())
+            }
+            Self::Dependencies { edges, .. } => {
+                (1..=32).contains(&edges.len())
+                    && edges.iter().all(|edge| {
+                        !edge.source.trim().is_empty() && !edge.target.trim().is_empty()
+                    })
             }
             Self::Waterfall {
                 duration_ns,

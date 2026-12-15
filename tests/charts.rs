@@ -87,6 +87,31 @@ async fn charts_escape_text_keep_gaps_and_only_link_nonempty_local_cells() {
             && !heat.contains("external.invalid")
             && !heat.contains("/empty")
     );
+    let edge = |source: &str, target: &str| oxidt_genui::charts::Dependency {
+        source: source.into(),
+        target: target.into(),
+        metric: "42 ms".into(),
+        detail: "10 calls".into(),
+        highlighted: source == "worker",
+        selected: target == "<db>",
+    };
+    let map = html(Chart::Dependencies {
+        title: "Services".into(),
+        edges: vec![
+            edge("api", "worker"),
+            edge("worker", "api"),
+            edge("api", "<db>"),
+        ],
+    })
+    .await;
+    assert_eq!(map.matches("class=\"gu-fan\"").count(), 2);
+    assert!(
+        map.contains("&lt;db&gt;")
+            && map.contains("aria-current")
+            && map.contains("data-highlight")
+    );
+    assert!(map.contains("/runs?slow=1") && !map.contains("external.invalid"));
+    assert!(map.find("/empty").unwrap() < map.find("data-highlight").unwrap());
     let rows = html(waterfall(50)).await;
     for text in [
         "<details",
