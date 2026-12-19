@@ -1,6 +1,6 @@
 [package]
 name = "oxidt-genui"
-version = "0.6.1"
+version = "0.7.0"
 edition = "2024"
 exclude = ["swift/", "Package.swift"]
 license = "MIT"

@@ -17,7 +17,7 @@ pub const MAX_COLUMNS: usize = 6;
 const MAX_TEXT: usize = 200;
 
 /// What to show and where to read it from.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Show {
     /// "auto", "table", "figures", "bar", "line" or "compare".
     pub kind: String,
@@ -31,8 +31,18 @@ pub struct Show {
     /// option's name, then what to compare.
     pub columns: Vec<String>,
     /// A comparison of rows out of more: their places in the rows, from 0.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pick: Vec<usize>,
+}
+
+impl Show {
+    /// Bind an existing selection to fresh JSON. No field discovery on refresh.
+    /// Builder views omit icons that might depend on unselected sibling fields.
+    pub fn render(&self, data: &Value) -> Result<View, &'static str> {
+        let mut view = project(self, data)?;
+        view.icons.clear();
+        Ok(view)
+    }
 }
 
 /// A view ready to draw. Every cell is text read from the data.
@@ -252,7 +262,7 @@ fn text(value: &Value) -> Option<String> {
 }
 
 /// "amount/total_net" reads "Total net".
-fn heading(column: &str) -> String {
+pub(crate) fn heading(column: &str) -> String {
     let name = column
         .rsplit('/')
         .next()

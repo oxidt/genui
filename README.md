@@ -23,6 +23,39 @@ when the turn ends. The final message decodes as `Card::Layout(report)`.
 Only deserialize snapshots from the trusted host. Model input must go
 through `Node<Show>` and data binding.
 
+## Build a reusable view from JSON
+
+Use `inspect` on data the current user can see. It finds objects and lists
+of objects, including fields nested inside each row. `suggest` proposes a
+`Show` selection. Save the reviewed selection and render it against fresh
+data each time.
+
+```rust
+use oxidt_genui::{inspect, suggest, view::Show};
+use serde_json::json;
+
+let sample = json!({"summary": {"orders": 8}});
+let layout = suggest(&inspect(&sample)).unwrap();
+let saved = serde_json::to_string(&layout).unwrap();
+
+let restored: Show = serde_json::from_str(&saved).unwrap();
+let updated = json!({"summary": {"orders": 12, "refunds": 2}});
+let view = restored.render(&updated).unwrap();
+assert_eq!(view.rows[0], ["12"]);
+```
+
+For manual selection, call `group.empty("Orders")` on a group returned by
+`inspect`. For a local prompt, call `builder::draft("Show the orders trend",
+&[("Store", &data)])`. It matches field names and view terms such as
+`trend`, `bar` and `table`. Each draft pairs a source index with a `Show`.
+Check unmatched clauses before accepting the result.
+
+The host owns source access and storage. The builder displays sample
+values, so filter sensitive fields before passing data to the client.
+Review proposals before sharing. Reauthorize the source on each refresh.
+`Show::render` only projects selected fields and omits inferred icons
+that could depend on an unselected field.
+
 ## Time series, heatmaps and waterfalls
 
 With the `topcoat` feature, use `topcoat::chart_card(cx, chart, cell_link)`
@@ -358,6 +391,27 @@ fn Question(decision: Decision) -> Element {
 }
 ```
 
+Use `GenUIBuilder` for a controlled field picker with a live preview.
+Pass the selection back on each edit. The host decides when to save it.
+
+```rust
+use dioxus::prelude::*;
+use oxidt_genui::{dioxus::GenUIBuilder, view::Show};
+use std::rc::Rc;
+
+#[component]
+fn Editor(data: Rc<serde_json::Value>, initial: Show) -> Element {
+    let mut layout = use_signal(|| initial);
+    rsx! {
+        GenUIBuilder {
+            data,
+            layout: layout(),
+            onchange: move |next| layout.set(next),
+        }
+    }
+}
+```
+
 - Pass a `View` or `live.view().clone()` to `ViewCard`. Use `ProgressCard` for
   job counts, `BlockCard` for grouped lists and `ConnectCard` for a host-reported
   missing service. List actions require a host-supplied `render_action`.
@@ -451,7 +505,7 @@ Add the public Git tag under `[dependencies]`.
 Omit `features` if you only need the data types and validation.
 
 ```toml
-oxidt-genui = { git = "https://github.com/oxidt/genui", tag = "v0.6.1", features = ["topcoat"] }
+oxidt-genui = { git = "https://github.com/oxidt/genui", tag = "v0.7.0", features = ["topcoat"] }
 ```
 
 The Topcoat and Dioxus renderers use [Oxidt Icons](https://github.com/oxidt/oxidt-icons) for weather and location symbols.

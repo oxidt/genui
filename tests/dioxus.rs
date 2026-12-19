@@ -62,3 +62,15 @@ fn host_owned_post_forms_keep_control_of_submission() {
         1
     );
 }
+
+#[test]
+fn builder_offers_an_editable_selection_and_a_suggestion() {
+    fn app() -> Element {
+        let data = std::rc::Rc::new(serde_json::json!({"day":"Mon","count":1}));
+        let layout = oxidt_genui::inspect(&data)[0].empty("Daily");
+        rsx! {oxidt_genui::dioxus::GenUIBuilder{ data,layout,onchange: |_| {} }}
+    }
+    assert_eq!(listeners(app, "input"), 1);
+    assert_eq!(listeners(app, "change"), 4);
+    assert_eq!(listeners(app, "click"), 1);
+}

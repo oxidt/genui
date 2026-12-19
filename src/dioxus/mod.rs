@@ -1,4 +1,6 @@
 //! Oxidt UI cards for Dioxus 0.7. The host chooses which actions are available.
+mod builder;
+pub use builder::*;
 mod form;
 pub use form::*;
 mod view;
