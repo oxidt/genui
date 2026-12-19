@@ -458,7 +458,7 @@ The Topcoat and Dioxus renderers use [Oxidt Icons](https://github.com/oxidt/oxid
 
 ## SwiftUI
 
-In Xcode, add `https://git.oxidt.com/hauju/oxidt-genui.git` at version
+In Xcode, add `https://github.com/oxidt/genui` at version
 `0.5.0` and link `OxidtGenUI`. Requires Swift 6, iOS 17+ or macOS 14+.
 Send resolved snapshots from the server. See `tests/fixtures/cards.json`
 for the shared Rust and Swift examples.
