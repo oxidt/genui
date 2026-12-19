@@ -8,6 +8,7 @@
 //! Nothing in this module knows about the assistant: it takes a request and
 //! a JSON text and returns rows of text, ready for any renderer.
 
+use crate::metric::Goal;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -19,7 +20,7 @@ const MAX_TEXT: usize = 200;
 /// What to show and where to read it from.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Show {
-    /// "auto", "table", "figures", "bar", "line" or "compare".
+    /// "auto", "table", "figures", "bar", "line", "metric" or "compare".
     pub kind: String,
     pub title: String,
     /// A JSON pointer to the rows: an array of objects, or one object.
@@ -33,6 +34,9 @@ pub struct Show {
     /// A comparison of rows out of more: their places in the rows, from 0.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pick: Vec<usize>,
+    /// Optional target for a metric's latest value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub goal: Option<Goal>,
 }
 
 impl Show {
@@ -61,6 +65,9 @@ pub struct View {
     /// value, so every renderer shows the same.
     #[serde(default)]
     pub icons: Vec<String>,
+    /// Optional target for a metric's latest value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub goal: Option<Goal>,
 }
 
 pub(crate) fn number(text: &str) -> Option<f64> {
@@ -73,9 +80,18 @@ pub(crate) fn empty_view(show: &Show) -> Result<View, &'static str> {
         "figures" => "figures",
         "bar" => "bar",
         "line" => "line",
+        "metric" => "metric",
         "compare" => "compare",
-        _ => return Err("kind must be auto, table, figures, bar, line or compare"),
+        _ => return Err("kind must be auto, table, figures, bar, line, metric or compare"),
     };
+    if let Some(goal) = show.goal
+        && (kind != "metric" || !goal.value().is_finite())
+    {
+        return Err("A goal requires a metric and a finite target");
+    }
+    if kind == "metric" && !(1..=2).contains(&show.columns.len()) {
+        return Err("Pick a number, optionally preceded by a time label");
+    }
     let chart = matches!(kind, "bar" | "line");
     if show.columns.is_empty() || show.columns.len() > MAX_COLUMNS {
         return Err("Name one to six columns");
@@ -94,6 +110,7 @@ pub(crate) fn empty_view(show: &Show) -> Result<View, &'static str> {
         rows: vec![],
         more: 0,
         icons: vec![],
+        goal: show.goal,
     })
 }
 
@@ -109,6 +126,9 @@ pub(crate) fn project_row(show: &Show, item: &Value) -> Result<Vec<String>, &'st
     }
     if matches!(show.kind.as_str(), "line" | "bar") && number(&cells[1]).is_none() {
         return Err("The second column of a chart must hold numbers");
+    }
+    if show.kind == "metric" && cells.last().and_then(|v| number(v)).is_none() {
+        return Err("The last metric field must hold numbers");
     }
     Ok(cells)
 }
@@ -147,11 +167,21 @@ pub(crate) fn project(show: &Show, document: &Value) -> Result<View, &'static st
             "A comparison takes two to four options: name them with pick, their places in rows from 0",
         );
     }
+    // Metric series are ordered oldest to newest. Keep the latest window.
+    let items = if kind == "metric" {
+        if found.is_object() && show.columns.len() != 1 {
+            return Err("Pick one numeric field for a single reading");
+        }
+        let start = items.len().saturating_sub(MAX_ROWS);
+        &items[start..]
+    } else {
+        &items[..]
+    };
     let keep = if kind == "figures" { 1 } else { MAX_ROWS };
     if kind != "figures" {
         result.more = items.len().saturating_sub(keep);
     }
-    for item in items.into_iter().take(keep) {
+    for item in items.iter().take(keep) {
         let cells = project_row(show, item)?;
         if kind == "figures" {
             result.icons = show
@@ -289,6 +319,7 @@ mod tests {
             rows: "/months".into(),
             columns: columns.iter().map(|column| (*column).to_owned()).collect(),
             pick: vec![],
+            goal: None,
         }
     }
 

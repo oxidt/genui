@@ -1,6 +1,7 @@
 use super::ViewCard;
 use crate::{
     builder::{KINDS, inspect, suggest},
+    metric::Goal,
     view::{MAX_COLUMNS, Show},
 };
 use ::dioxus::prelude::*;
@@ -53,6 +54,7 @@ pub fn GenUIBuilder(data: Rc<Value>, layout: Show, onchange: EventHandler<Show>)
                             let mut next = layout.clone();
                             move |e| {
                                 next.kind = e.value();
+                                next.goal = None;
                                 next.pick.clear();
                                 onchange.call(next.clone());
                             }
@@ -73,6 +75,7 @@ pub fn GenUIBuilder(data: Rc<Value>, layout: Show, onchange: EventHandler<Show>)
                         move |e| {
                             next.rows = e.value();
                             next.columns.clear();
+                            next.goal = None;
                             next.pick.clear();
                             onchange.call(next.clone());
                         }
@@ -144,6 +147,57 @@ pub fn GenUIBuilder(data: Rc<Value>, layout: Show, onchange: EventHandler<Show>)
                                         span { class: "text-primary text-xs font-mono", "{i+1}" }
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+            if layout.kind == "metric" {
+                p { class: "text-xs text-base-content/65",
+                    "Choose one number. For a series, you can select a date first. The last two readings are compared in source order, oldest first."
+                }
+                div { class: "flex gap-2 items-end",
+                    label { class: "flex-1 min-w-0 grid gap-1 text-sm",
+                        "Target"
+                        select {
+                            class: "select w-full",
+                            onchange: {
+                                let mut next = layout.clone();
+                                move |e| {
+                                    let n = next.goal.map(Goal::value).unwrap_or_default();
+                                    next.goal = match e.value().as_str() {
+                                        "min" => Some(Goal::AtLeast(n)),
+                                        "max" => Some(Goal::AtMost(n)),
+                                        _ => None,
+                                    };
+                                    onchange.call(next.clone());
+                                }
+                            },
+                            option { value: "", selected: layout.goal.is_none(), "No target" }
+                            option { value: "min", selected: matches!(layout.goal, Some(Goal::AtLeast(_))), "At least" }
+                            option { value: "max", selected: matches!(layout.goal, Some(Goal::AtMost(_))), "At most" }
+                        }
+                    }
+                    if let Some(goal) = layout.goal {
+                        label { class: "flex-1 min-w-0 grid gap-1 text-sm",
+                            "Value"
+                            input {
+                                class: "input w-full", r#type: "number", step: "any", value: goal.value().to_string(),
+                                onchange: {
+                                    let mut next = layout.clone();
+                                    move |e| {
+                                        if let Some(n) = crate::view::number(&e.value()) {
+                                            next.goal = Some(match goal {
+                                                Goal::AtLeast(_) => Goal::AtLeast(n),
+                                                Goal::AtMost(_) => Goal::AtMost(n),
+                                            });
+                                            onchange.call(next.clone());
+                                        } else {
+                                            next.goal = None;
+                                            onchange.call(next.clone());
+                                        }
+                                    }
+                                },
                             }
                         }
                     }

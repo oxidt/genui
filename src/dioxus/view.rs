@@ -12,6 +12,37 @@ pub fn ViewCard(
     let (values, most) = layout::prepare(&mut view);
     let cell = |text: &str| format_with(format_cell, text);
     let content = match view.kind.as_str() {
+        "metric" => {
+            let m = layout::metric_display(&view).unwrap();
+            let field = view.columns.last().unwrap();
+            rsx! {
+                div { class: "flex items-center justify-between gap-3",
+                    div { class: "min-w-0",
+                        p { class: "text-xs text-base-content/60 truncate",
+                            if !view.title.eq_ignore_ascii_case(field) {
+                                "{field}"
+                                if view.columns.len() == 2 { " · " }
+                            }
+                            if view.columns.len() == 2 {
+                                {cell(&view.rows.last().unwrap()[0])}
+                            }
+                        }
+                        p { class: "text-3xl font-semibold tabular-nums {m.color}", "{m.value}" }
+                    }
+                    if !m.points.is_empty() {
+                        svg { view_box: "0 0 320 108", class: "w-2/5 {m.color}", role: "img", "aria-label": "{field} trend",
+                            polyline { points: m.points, fill: "none", stroke: "currentColor", stroke_width: "6", stroke_linecap: "round", stroke_linejoin: "round" }
+                        }
+                    }
+                }
+                if !m.comparison.is_empty() {
+                    p { class: "mt-1 text-xs tabular-nums", "{m.comparison}" }
+                }
+                if !m.status.is_empty() {
+                    p { class: "mt-1 text-xs font-medium {m.color}", "{m.status}" }
+                }
+            }
+        }
         "figures" => rsx! {
             dl { class: "flex flex-wrap gap-x-8 gap-y-3",
                 for (i, column) in view.columns.iter().enumerate() {

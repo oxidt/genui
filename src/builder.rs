@@ -1,9 +1,14 @@
 //! Inspect authorized JSON once, then save an editable field selection.
 //! Only the host knows how to fetch data or which fields a viewer can access.
+use crate::metric::Goal;
 use crate::view::{MAX_COLUMNS, MAX_ROWS, Show, heading};
 use serde_json::Value;
+mod conversation;
+pub use conversation::Draft;
 
-pub const KINDS: [&str; 6] = ["auto", "figures", "line", "bar", "table", "compare"];
+pub const KINDS: [&str; 7] = [
+    "auto", "metric", "figures", "line", "bar", "table", "compare",
+];
 
 /// One selectable object or list of objects. Paths are escaped JSON pointers.
 /// No sample values are retained.
@@ -115,6 +120,7 @@ impl Group {
             rows: self.rows.clone(),
             columns: vec![],
             pick: vec![],
+            goal: None,
         }
     }
 
@@ -169,7 +175,12 @@ fn words(s: &str) -> String {
     format!(" {} ", words.join(" ").to_lowercase())
 }
 
-fn match_group(group: &Group, name: &str, request: &str) -> Option<(usize, Show)> {
+fn match_group(
+    group: &Group,
+    name: &str,
+    request: &str,
+    goal: Option<Goal>,
+) -> Option<(usize, Show)> {
     let named = request.contains(&words(name))
         || (!group.rows.is_empty() && request.contains(&words(&group.rows)));
     let mut fields = group
@@ -192,7 +203,42 @@ fn match_group(group: &Group, name: &str, request: &str) -> Option<(usize, Show)
         .iter()
         .any(|k| request.contains(k));
     let mut score = fields.len() * 4 + usize::from(named) * 2 + usize::from(!group.list);
-    if table && group.list {
+    if goal.is_some()
+        || [
+            " metric ",
+            " sparkline ",
+            " percentage change ",
+            " percent change ",
+            " vs previous ",
+        ]
+        .iter()
+        .any(|w| request.contains(w))
+    {
+        let metric = show
+            .columns
+            .iter()
+            .find(|c| group.numbers.contains(c) && !time_key(c))
+            .or_else(|| {
+                if fields.is_empty() {
+                    group.numbers.iter().find(|c| !time_key(c))
+                } else {
+                    None
+                }
+            })?;
+        let mut columns = vec![metric.clone()];
+        if group.list
+            && let Some(time) = group.time()
+        {
+            score += 3;
+            columns.insert(0, time.clone());
+        }
+        show.columns = columns;
+        show.kind = "metric".into();
+        show.goal = goal;
+    } else if request.contains(" compare ") && group.list {
+        score += 2;
+        show.kind = "compare".into();
+    } else if table && group.list {
         score += 2;
         show.kind = "table".into();
     } else if group.list && (trend || request.contains(" bar ")) {
@@ -216,7 +262,7 @@ fn match_group(group: &Group, name: &str, request: &str) -> Option<(usize, Show)
     if show.columns.is_empty() {
         show.columns = group.columns.iter().take(3).cloned().collect()
     }
-    if let ("line" | "bar", [_, metric]) | (_, [metric]) =
+    if let ("line" | "bar" | "metric", [_, metric]) | (_, [metric]) =
         (show.kind.as_str(), show.columns.as_slice())
     {
         show.title = format!("{name} · {}", metric.replace('_', " "))
@@ -250,6 +296,9 @@ pub fn draft(prompt: &str, inputs: &[(&str, &Value)]) -> (Vec<(usize, Show)>, Ve
         "a bar",
         "a chart",
         "a trend",
+        "a metric",
+        "a sparkline",
+        "compare ",
         "table ",
         "graph ",
         "list ",
@@ -257,18 +306,32 @@ pub fn draft(prompt: &str, inputs: &[(&str, &Value)]) -> (Vec<(usize, Show)>, Ve
     ] {
         prompt = prompt.replace(&format!(" and {prefix}"), &format!(";{prefix}"));
     }
-    for clause in prompt
+    for (i, clause) in prompt
         .split([';', '\n'])
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .take(12)
+        .enumerate()
     {
+        if i >= 12 {
+            unmatched.push(clause.to_owned());
+            continue;
+        }
+        let Ok(goal) = conversation::goal(clause) else {
+            unmatched.push(clause.to_owned());
+            continue;
+        };
         let start = cards.len();
         let request = words(clause);
+        let explicit = inputs
+            .iter()
+            .any(|(name, _)| request.contains(&words(name)));
         for (index, ((name, data), schema)) in inputs.iter().zip(&schemas).enumerate() {
+            if explicit && !request.contains(&words(name)) {
+                continue;
+            }
             let best = schema
                 .iter()
-                .filter_map(|g| match_group(g, name, &request))
+                .filter_map(|g| match_group(g, name, &request, goal))
                 .filter(|(_, layout)| layout.render(data).is_ok())
                 .max_by_key(|(score, _)| *score);
             if let Some((_, show)) = best {

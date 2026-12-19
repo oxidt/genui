@@ -37,6 +37,7 @@ async fn each_view_survives_the_wire_and_renders_escaped_data() {
             rows: String::new(),
             columns: vec!["name".into(), "temperature".into()],
             pick: vec![],
+            goal: None,
         };
         let original = view(&request, data).unwrap();
         let fields = json!({"view": original});
@@ -151,4 +152,28 @@ async fn connections_are_host_links_and_never_model_cards_or_chat_inputs() {
         )));
         assert!(!html.contains("<form") && !html.contains("<input"));
     }
+}
+
+#[tokio::test]
+async fn metric_labels_are_escaped_and_thresholds_have_text() {
+    let show: Show = serde_json::from_value(
+        json!({"kind":"metric","columns":["day","hits"],"title":"Visits","goal":{"at_least":10}}),
+    )
+    .unwrap();
+    let result = html(
+        show.render(&json!([{"day":"<prev>","hits":4},{"day":"now","hits":6}]))
+            .unwrap(),
+    )
+    .await;
+    for marker in [
+        "&lt;prev&gt;",
+        "Off target",
+        "text-error",
+        "+2 (+50.0%)",
+        "<polyline",
+    ] {
+        assert!(result.contains(marker), "{result}");
+    }
+    let single = html(show.render(&json!([{"day":"now","hits":10}])).unwrap()).await;
+    assert!(single.contains("On target") && !single.contains("<polyline"));
 }

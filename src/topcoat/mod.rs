@@ -81,6 +81,7 @@ pub fn view_card<'a>(
     translate: impl Fn(&str) -> String,
 ) -> Child<'a> {
     let (values, most) = prepare(&mut view);
+    let metric = crate::layout::metric_display(&view);
     let more = (view.more > 0)
         .then(|| translate("{count} more not shown").replace("{count}", &view.more.to_string()));
     let figure_icons: Vec<Option<&'static str>> =
@@ -117,6 +118,32 @@ pub fn view_card<'a>(
                         </tbody>
                     </table>
                 </div>
+            } else if let Some(m) = &metric {
+                <div class="flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-xs text-base-content/60 truncate">
+                            if !view.title.eq_ignore_ascii_case(view.columns.last().unwrap()) {
+                                (view.columns.last().unwrap())
+                                if view.columns.len() == 2 { " · " }
+                            }
+                            if view.columns.len() == 2 {
+                                (cell(&view.rows.last().unwrap()[0]))
+                            }
+                        </p>
+                        <p class=(format!("text-3xl font-semibold tabular-nums {}", m.color))>(&m.value)</p>
+                    </div>
+                    if !m.points.is_empty() {
+                        <svg viewBox="0 0 320 108" class=(format!("w-2/5 {}",m.color)) role="img" aria-label="Trend">
+                            <polyline points=(&m.points) fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></polyline>
+                        </svg>
+                    }
+                </div>
+                if !m.comparison.is_empty() {
+                    <p class="mt-1 text-xs tabular-nums">(&m.comparison)</p>
+                }
+                if !m.status.is_empty() {
+                    <p class=(format!("mt-1 text-xs font-medium {}",m.color))>(&m.status)</p>
+                }
             } else if view.kind == "figures" {
                 <dl class="flex flex-wrap gap-x-8 gap-y-3">
                     for (at, (column, text)) in view

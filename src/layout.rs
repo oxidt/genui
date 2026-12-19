@@ -8,6 +8,7 @@ pub(crate) fn prepare(view: &mut View) -> (Vec<f64>, f64) {
         && view.rows.iter().all(|row| row.len() == width)
         && match view.kind.as_str() {
             "figures" => view.rows.len() == 1,
+            "metric" => view.metric().is_some(),
             "compare" => width >= 2 && (2..=4).contains(&view.rows.len()),
             "line" | "bar" if width == 2 => {
                 values = view.rows.iter().filter_map(|row| number(&row[1])).collect();
@@ -63,4 +64,68 @@ pub(crate) fn connection(service: &str, chat: &str) -> Option<(&'static str, Str
         title,
         format!("/connections?add={service}&account=new&chat={chat}#guide"),
     ))
+}
+
+pub(crate) struct MetricDisplay {
+    pub value: String,
+    pub comparison: String,
+    pub points: String,
+    pub status: String,
+    pub color: &'static str,
+}
+
+pub(crate) fn metric_display(view: &View) -> Option<MetricDisplay> {
+    use crate::metric::Goal;
+    let metric = view.metric()?;
+    let current = *metric.values.last()?;
+    let mut comparison = String::new();
+    if let [.., previous, _] = view.rows.as_slice() {
+        if let Some(delta) = metric.change {
+            if delta != 0. && delta.abs() < 0.005 {
+                comparison.push_str(&format!("{delta:+.2e}"));
+            } else {
+                let change = format!("{delta:+.2}");
+                comparison.push_str(change.trim_end_matches('0').trim_end_matches('.'));
+            }
+        }
+        if let Some(percent) = metric.percent {
+            comparison.push_str(&format!(" ({percent:+.1}%)"));
+        }
+        comparison.push_str(" vs ");
+        if previous.len() == 2 {
+            comparison.push_str(&previous[0]);
+            comparison.push_str(" · ");
+        }
+        comparison.push_str(previous.last()?);
+    }
+    let (status, color) = match view.goal {
+        Some(goal) => {
+            let (label, color) = if goal.met(current) {
+                ("On target", "text-success")
+            } else {
+                ("Off target", "text-error")
+            };
+            let op = if matches!(goal, Goal::AtLeast(_)) {
+                "≥"
+            } else {
+                "≤"
+            };
+            (format!("{label} · {op} {}", goal.value()), color)
+        }
+        None => (String::new(), "text-base-content"),
+    };
+    // Scale before subtracting to avoid overflow on opposite finite extremes.
+    let scale = metric.values.iter().map(|v| v.abs()).fold(1.0, f64::max);
+    let normalized = metric.values.iter().map(|v| v / scale).collect::<Vec<_>>();
+    Some(MetricDisplay {
+        value: view.rows.last()?.last()?.clone(),
+        points: if normalized.len() > 1 {
+            line_points(&normalized).0
+        } else {
+            String::new()
+        },
+        comparison,
+        status,
+        color,
+    })
 }

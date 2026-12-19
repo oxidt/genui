@@ -227,6 +227,7 @@ impl<'a> Parser<'a> {
             rows,
             columns,
             pick,
+            goal: None,
         }))
     }
 }
