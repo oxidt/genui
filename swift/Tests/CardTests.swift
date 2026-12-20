@@ -11,7 +11,7 @@ private func cards() throws -> [Card] {
 
 @Test @MainActor func nativeRendering() throws {
     let fixtures = try cards()
-    #expect(fixtures.count == 7)
+    #expect(fixtures.count == 8)
     for card in fixtures {
         let view = CardView(card, onReply: { _ in }, onSubmit: { _ in }).frame(width: 350)
         #if os(macOS)
@@ -44,6 +44,29 @@ private func cards() throws -> [Card] {
     ] {
         #expect(throws: DecodingError.self) { try JSONDecoder().decode(Card.self, from: Data(text.utf8)) }
     }
+}
+
+private func report(_ rows: String, goal: String = "null") throws -> Report {
+    let json = #"{"kind":"metric","title":"Visits","columns":["Day","Hits"],"rows":\#(rows),"goal":\#(goal)}"#
+    return try JSONDecoder().decode(Report.self, from: Data(json.utf8))
+}
+
+@Test func metricsMatchTheWebRenderers() throws {
+    let metric = try #require(Metric(try report(#"[["Mon","8"],["Tue","12"]]"#)))
+    #expect(metric.comparison == "+4 (+50.0%) vs Mon · 8")
+    #expect(Metric(try report(#"[["Mon","0"],["Tue","0.25"]]"#))?.comparison == "+0.25 vs Mon · 0")
+    #expect(Metric(try report(#"[["Mon","-4"],["Tue","-4"]]"#))?.comparison == "+0 (+0.0%) vs Mon · -4")
+    #expect(Metric(try report(#"[["Mon","8"]]"#))?.comparison == "")
+    #expect(Metric(try report(#"[["Mon","8"],["Tue","many"]]"#)) == nil)
+}
+
+@Test func metricTargetsIncludeTheBoundary() throws {
+    let least = try #require(try report(#"[["Mon","8"]]"#, goal: #"{"at_least":10}"#).goal)
+    #expect(least.status(10).met && least.status(10).text == "On target · ≥ 10")
+    #expect(!least.status(9.9).met)
+    let most = try #require(try report(#"[["Mon","8"]]"#, goal: #"{"at_most":2.5}"#).goal)
+    #expect(most.status(2.5).met && most.status(3).text == "Off target · ≤ 2.5")
+    #expect(throws: DecodingError.self) { try report(#"[["Mon","8"]]"#, goal: #"{"about":3}"#) }
 }
 
 @Test func williEnvelope() throws {

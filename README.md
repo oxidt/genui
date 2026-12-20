@@ -560,6 +560,7 @@ let preview = CardView(card)
 ```
 
 Tables support search and sorting. Charts support point selection.
+Metric cards need a release after `0.8.0`. Older ones show a table.
 List actions stay read-only. For interactive decisions and forms, provide
 `CardView(card, onReply: sendReply, onSubmit: submitForm)`. The app receives
 the selected reply or `[(String, String)]` field pairs. Preserve repeated
