@@ -539,7 +539,7 @@ Add the public Git tag under `[dependencies]`.
 Omit `features` if you only need the data types and validation.
 
 ```toml
-oxidt-genui = { git = "https://github.com/oxidt/genui", tag = "v0.8.0", features = ["topcoat"] }
+oxidt-genui = { git = "https://github.com/oxidt/genui", tag = "v0.9.0", features = ["topcoat"] }
 ```
 
 The Topcoat and Dioxus renderers use [Oxidt Icons](https://github.com/oxidt/oxidt-icons) for weather and location symbols.
@@ -547,7 +547,7 @@ The Topcoat and Dioxus renderers use [Oxidt Icons](https://github.com/oxidt/oxid
 ## SwiftUI
 
 In Xcode, add `https://github.com/oxidt/genui` at version
-`0.5.0` and link `OxidtGenUI`. Requires Swift 6, iOS 17+ or macOS 14+.
+`0.9.0` and link `OxidtGenUI`. Requires Swift 6, iOS 17+ or macOS 14+.
 Send resolved snapshots from the server. See `tests/fixtures/cards.json`
 for the shared Rust and Swift examples.
 
@@ -560,7 +560,7 @@ let preview = CardView(card)
 ```
 
 Tables support search and sorting. Charts support point selection.
-Metric cards need a release after `0.8.0`. Older ones show a table.
+Metric cards need `0.9.0` or later. Older releases show a table.
 List actions stay read-only. For interactive decisions and forms, provide
 `CardView(card, onReply: sendReply, onSubmit: submitForm)`. The app receives
 the selected reply or `[(String, String)]` field pairs. Preserve repeated
