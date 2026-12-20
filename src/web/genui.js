@@ -1,5 +1,7 @@
 // Enhance only a host-selected subtree after rendering or hydration.
 const mounted = new WeakMap();
+// The cards each root held last time, to recognize them after a replacement.
+const enhanced = new WeakMap();
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -261,40 +263,95 @@ function formControls(form) {
   return () => form.removeEventListener("input", sync);
 }
 
+// Build the controls once. A fresh but identical card adopts the same nodes.
+function buildTools(card, slot, copy, labels) {
+  const tools = element("div", undefined, "gu-tools");
+  const scroll = element("div", undefined, "gu-scroll");
+  scroll.append(copy);
+  slot.replaceChildren(tools, scroll);
+  const axes = card.dataset.genui === "table"
+    ? tableControls(copy.querySelector("table"), tools, labels)
+    : chartControls(copy, tools, labels);
+  const ui = {nodes: [...slot.childNodes], axes, offsets: new Map(), focused: null};
+  // Leaving the document loses scroll offsets and focus, so remember both.
+  for (const node of ui.nodes) {
+    node.addEventListener("scroll", event => ui.offsets.set(event.target, event.target.scrollLeft), true);
+    node.addEventListener("focusin", event => { ui.focused = event.target; });
+    // Browsers also report focusout just before a removal. Decide afterwards.
+    node.addEventListener("focusout", ({target}) => queueMicrotask(() => {
+      if (target.isConnected && ui.focused === target && target.getRootNode().activeElement !== target) ui.focused = null;
+    }));
+  }
+  return ui;
+}
+
+function adopt(slot, ui) {
+  const {focused} = ui;
+  slot.replaceChildren(...ui.nodes);
+  for (const [node, left] of ui.offsets) node.scrollLeft = left;
+  // Never take focus back from something the reader has moved on to.
+  if (focused && document.activeElement === document.body) focused.focus({preventScroll: true});
+}
+
 // Keep the renderer-owned nodes intact, including the original table's row order.
-// Re-enhancing a changed snapshot drops previous filters and selections.
+// A card whose content is unchanged keeps its filter, sort, zoom and selection,
+// even when the host replaced its nodes. Changed content starts fresh.
 export function enhance(root, labels = {}) {
+  const replaced = (enhanced.get(root) ?? []).filter(old => mounted.get(old.card) === old && !root.contains(old.card));
+  const current = [];
   for (const card of root.querySelectorAll("[data-genui]")) {
-    mounted.get(card)?.();
+    const previous = mounted.get(card);
     if (card.dataset.genui === "form") {
-      mounted.set(card, formControls(card));
+      previous?.reset();
+      mounted.set(card, {reset: formControls(card)});
       continue;
     }
     const slot = card.querySelector(":scope > [data-genui-tools]");
-    if (!slot) continue;
-    const table = card.dataset.genui === "table";
-    const source = card.querySelector(table ? ":scope > .overflow-x-auto" : ":scope > :is(ul,svg)");
-    if (!source) continue;
-    const tools = element("div", undefined, "gu-tools");
-    const scroll = element("div", undefined, "gu-scroll");
-    const copy = source.cloneNode(true);
-    scroll.append(copy);
-    slot.replaceChildren(tools, scroll);
-    let axes;
-    if (table) tableControls(copy.querySelector("table"), tools, labels);
-    else axes = chartControls(copy, tools, labels);
+    const path = card.dataset.genui === "table" ? ":scope > .overflow-x-auto" : ":scope > :is(ul,svg)";
+    const source = slot && card.querySelector(path);
+    if (!source) {
+      previous?.reset();
+      continue;
+    }
+    // Compare the whole card as rendered, without our controls.
+    const plain = card.cloneNode(true);
+    plain.querySelector(":scope > [data-genui-tools]").replaceChildren();
+    const copy = plain.querySelector(path);
+    copy.style.removeProperty("display");
+    if (!copy.getAttribute("style")) copy.removeAttribute("style");
+    const key = JSON.stringify([plain.outerHTML, labels]);
+    let ui;
+    if (previous?.key === key) {
+      ui = previous.ui;
+      previous.observer.disconnect();
+      if (ui.nodes[0].parentNode !== slot) adopt(slot, ui);
+    } else {
+      previous?.reset();
+      const at = replaced.findIndex(old => old.key === key);
+      if (at >= 0) {
+        const [old] = replaced.splice(at, 1);
+        old.observer.disconnect();
+        mounted.delete(old.card);
+        ui = old.ui;
+        adopt(slot, ui);
+      } else ui = buildTools(card, slot, copy, labels);
+    }
     source.style.display = "none";
+    // Never leave stale values on screen when a framework patches the original.
     const reset = () => {
       observer.disconnect();
-      axes?.disconnect();
+      ui.axes?.disconnect();
       source.style.removeProperty("display");
       slot.replaceChildren();
       mounted.delete(card);
     };
-    // Never leave stale values on screen when a framework patches the original.
     const observer = new MutationObserver(reset);
     observer.observe(card, {childList: true});
     observer.observe(source, {subtree: true, childList: true, characterData: true, attributes: true});
-    mounted.set(card, reset);
+    const entry = {card, key, ui, observer, reset};
+    mounted.set(card, entry);
+    current.push(entry);
   }
+  for (const old of replaced) old.reset();
+  enhanced.set(root, current);
 }

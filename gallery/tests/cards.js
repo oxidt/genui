@@ -83,6 +83,83 @@
         el(".gu-tools button:last-child").click();
         check(scroll.scrollLeft === 0 && scroll.scrollWidth === scroll.clientWidth, "reset zoom");
       }
+      // A new snapshot replaces every node, as a streamed layout does.
+      const html = {};
+      for (const name of ["table", "line"]) {
+        const response = await fetch("/preview?dioxus=" + dioxus, {
+          method: "POST", body: JSON.stringify(examples[name])
+        });
+        html[name] = await response.text();
+      }
+      const snapshot = (...parts) => { root.innerHTML = parts.join(""); enhance(root); };
+      const search = text => {
+        el("input").value = text;
+        el("input").dispatchEvent(new Event("input"));
+      };
+      snapshot(html.table);
+      search("kiel");
+      el("th:last-child button").click();
+      el("input").focus();
+      snapshot(html.table, html.line);
+      check(el("input").value === "kiel" && el("output").value === "1 / 3", "keep filter");
+      check(el("th:last-child").getAttribute("aria-sort") === "ascending", "keep sort");
+      check(shadow.activeElement === el("input"), "keep focus");
+      await Promise.resolve();
+      snapshot(html.table, html.line);
+      check(shadow.activeElement === el("input"), "keep focus on every snapshot");
+      el("input").blur();
+      const pinned = el(".gu-scroll circle:nth-of-type(4)");
+      pinned.dispatchEvent(new MouseEvent("click"));
+      el('[aria-label="Zoom in"]').click();
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const left = el(".gu-plot .gu-scroll").scrollLeft;
+      check(left > 0, "zoomed chart scrolls");
+      snapshot(html.line, html.table);
+      check(el('[aria-pressed="true"]') === pinned, "keep pin");
+      check(el(".gu-plot .gu-scroll").scrollLeft === left, "keep zoom and scroll");
+      check(shadow.activeElement === null, "leave focus alone");
+      check(el("input").value === "kiel", "keep state when cards move");
+      snapshot(html.table.replaceAll("Kiel", "Ulm"), html.line);
+      check(el("input").value === "" && el("output").value === "3 / 3", "reset changed card");
+      check(el('[aria-pressed="true"]') === pinned, "keep its unchanged neighbor");
+      snapshot(html.table, html.table);
+      const second = () => root.querySelectorAll("input")[1];
+      second().value = "kiel";
+      second().dispatchEvent(new Event("input"));
+      snapshot(html.table, html.table, html.line);
+      check(el("input").value === "" && second().value === "kiel", "keep identical cards apart");
+      // A framework patches nodes in place and may enhance before observers run.
+      const kept = second();
+      enhance(root);
+      await Promise.resolve();
+      check(second() === kept && kept.value === "kiel", "keep untouched nodes");
+      root.querySelectorAll("figure")[1].querySelector(":scope > .overflow-x-auto td").textContent = "Updated";
+      enhance(root);
+      await Promise.resolve();
+      check(second().value === "" && second().closest("figure").querySelector(".gu-scroll td").textContent === "Updated", "rebuild patched card");
+
+      // The figure can survive while its contents are replaced.
+      const figure = el("figure");
+      const fresh = document.createElement("div");
+      fresh.innerHTML = html.table;
+      search("kiel");
+      figure.innerHTML = fresh.querySelector("figure").innerHTML;
+      enhance(root);
+      await Promise.resolve();
+      check(el(".gu-scroll table") && el("input").value === "kiel", "refill a replaced slot");
+      snapshot(html.line);
+      const dots = root.querySelectorAll(".gu-scroll circle");
+      dots[0].focus();
+      dots[0].dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowRight"}));
+      await Promise.resolve();
+      snapshot(html.line);
+      check(shadow.activeElement === dots[1], "keep focus after moving between points");
+      dots[1].dispatchEvent(new MouseEvent("click"));
+      const unit = new DOMParser().parseFromString(html.line, "text/html");
+      unit.querySelector("figcaption + p").textContent = "Costs";
+      snapshot(unit.body.innerHTML);
+      check(!el('[aria-pressed="true"]'), "reset when the unit changes");
+
       await render("survey");
       const train = el('input[value="Train"]');
       const visible = () => new FormData(root).has("field_3");
