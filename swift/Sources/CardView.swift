@@ -131,7 +131,9 @@ private struct ReportView: View {
     var body: some View {
         GroupBox {
             VStack(alignment: .leading) {
-                if report.kind == "figures" && report.rows.count == 1 {
+                if let metric = Metric(report) {
+                    MetricView(report: report, metric: metric)
+                } else if report.kind == "figures" && report.rows.count == 1 {
                     ForEach(report.columns.indices, id: \.self) { i in
                         Text(report.rows[0][i]).font(.title2.bold())
                         Text(report.columns[i]).font(.caption)

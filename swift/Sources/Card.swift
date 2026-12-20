@@ -89,6 +89,7 @@ struct Report: Decodable, Equatable, Sendable {
     let columns: [String]
     let rows: [[String]]
     let more: Int?
+    let goal: Goal?
 }
 
 struct Decision: Decodable, Equatable, Sendable {
