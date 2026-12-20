@@ -61,3 +61,19 @@ fn one_reading_has_no_change_and_two_columns_read_the_last() {
         .unwrap();
     assert_eq!(m.values, [4., 5.]);
 }
+
+/// Found by `tests/properties.rs`: serde_json's default float parser could
+/// change a number's last digits, so a card or a saved target differed from
+/// the JSON it came from.
+#[test]
+fn numbers_keep_every_digit() {
+    let table: oxidt_genui::view::Show = serde_json::from_value(
+        serde_json::json!({"kind": "table", "title": "T", "columns": ["n"]}),
+    )
+    .unwrap();
+    let shown = oxidt_genui::view::view(&table, r#"{"n": 25.915686274509802}"#).unwrap();
+    assert_eq!(shown.rows, [["25.915686274509802"]]);
+    let target = Goal::AtMost(214592.70242670726);
+    let saved = serde_json::to_string(&target).unwrap();
+    assert_eq!(serde_json::from_str::<Goal>(&saved).unwrap(), target);
+}

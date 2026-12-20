@@ -17,7 +17,7 @@ topcoat = ["dep:topcoat", "dep:oxidt-icons"]
 oxidt-icons = { version = "0.1", optional = true }
 dioxus = { version = "0.7", default-features = false, features = ["macro", "html", "signals", "hooks"], optional = true }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
 topcoat = { version = "=0.12.1", default-features = false, features = ["view"], optional = true }
 
 [dev-dependencies]
