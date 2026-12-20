@@ -6,7 +6,7 @@ use crate::view::MAX_COLUMNS;
 pub fn prompt() -> String {
     format!(
         r#"Write one layout without Markdown. Name existing fields (a/b or "item name"). No data literals, inputs or actions.
-Use JSON strings for titles and optional from pointers (default root). Separate children with spaces.
+Use JSON strings for titles and optional from pointers (default root). Put commas between the title and every field, spaces between children.
 Max {MAX_NODES} nodes, {MAX_DEPTH} levels, 1-{MAX_COLUMNS} fields per view. Auto chooses a view for the named fields. Figures uses the first row. Bar and Line take label then number. Compare takes name then attributes for 2-4 rows. Optional pick uses zero-based indices.
 Examples (one per line):
 Card("Sales") {{ Row {{ {} {} }} }}
@@ -57,7 +57,7 @@ pub fn prompt_for(kinds: &[ViewKind]) -> String {
         return prompt();
     }
     let mut guide = String::from(
-        "Write one layout without Markdown. Name existing fields only. No inputs or actions. Optional from selects a JSON pointer (default root).",
+        "Write one layout without Markdown. Name existing fields only. No inputs or actions. Put commas between the title and every field. Optional from selects a JSON pointer (default root).",
     );
     if selected.len() > 1 {
         guide.push_str(&format!(r#" Separate children with spaces in Row, Stack, Grid or Card("Title"). Max {MAX_NODES} nodes, {MAX_DEPTH} levels."#));
