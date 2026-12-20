@@ -21,4 +21,5 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 topcoat = { version = "=0.12.1", default-features = false, features = ["view"], optional = true }
 
 [dev-dependencies]
+ephyra = "=0.0.1"
 tokio = { version = "1", features = ["macros", "rt"] }
