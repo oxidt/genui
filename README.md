@@ -362,8 +362,10 @@ No Tailwind build is required in browsers supporting CSS scope.
 
 Call `enhance(container)` on the parent after rendering, after hydration
 and after replacing a snapshot. Only pass trusted renderer output. Each
-card owns its filter, sort order, zoom and selection in memory. Rendering
-a fresh snapshot resets these controls. The module makes no requests.
+card owns its filter, sort order, zoom and selection in memory. They survive
+a fresh snapshot while the card's content stays the same, including keyboard
+focus. Pass the same container each time. A card with changed content starts
+over, so a chart that gains a point loses its pin. The module makes no requests.
 
 - Tables filter the displayed rows. Click a heading to cycle through
   ascending, descending and original order. Numeric strings sort by value.
