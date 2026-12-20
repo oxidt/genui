@@ -83,3 +83,74 @@ Network and model startup are included. Browser paint is excluded.
 Missing provider counts are null. Transport failures abort the run.
 Run `cargo test --locked --manifest-path gallery/Cargo.toml --all-targets`
 to check fixtures and token accounting offline.
+
+## Compact or JSX
+
+Models have seen far more JSX than our compact syntax. This comparison asks
+whether that helps. `gallery/examples/bench/jsx.rs` reads the same layouts
+written as JSX. It is part of the benchmark only and the library does not
+accept it. Both guides carry the same rules and examples.
+
+The twelve tasks include the three above and nine harder ones with nested
+groups, nested fields, field names with spaces and several sources. Each
+answer gets one attempt, without retry. Scoring is the same for both.
+
+Decision rule, set before the run: with two runs per model, JSX wins only if
+its total first-pass rate is at least 10 points higher and no model does worse
+by more than one answer. JSX also names its attributes. After a win, test a
+named title in the compact syntax before replacing the parser.
+
+### Results
+
+144 answers on 2026-12-20 through Treg's DataForSEO adapter, two runs per
+model with provider default sampling, web search off and a 1,024-token output
+limit. The rules went in the system message and the examples in an earlier
+turn. Input tokens therefore differ from the hosted results above.
+
+| Model | Compact | JSX | Output tokens, compact | Output tokens, JSX |
+| --- | ---: | ---: | ---: | ---: |
+| `gpt-4.1-mini-2025-04-14` | 11/24 | 16/24 | 635 | 1,005 |
+| `claude-sonnet-5-5` | 23/24 | 23/24 | 941 | 1,355 |
+| `gemini-4-hydrogen` | 24/24 | 24/24 | 4,158 | 4,858 |
+| Total | 58/72 | 63/72 | 5,734 | 7,218 |
+
+JSX scored 7 points higher, below the 10 points set in advance, and used 26%
+more output tokens. The compact syntax stays. Claude and Gemini gained
+nothing from JSX. The whole difference came from GPT-4.1 mini.
+
+In compact, GPT left out the comma between two fields in 8 of its 13 failures,
+as in `Table("Tasks", task owner)`. With only those commas added, all eight
+pass, which would put compact at 66/72. In JSX it mostly added a Card nobody asked
+for or put `title` or `from` on the wrong tag. All calls, including
+six to test the connection, cost $0.2313.
+
+### Clearer comma rule
+
+The guide used to say only that children are separated with spaces. It now
+also asks for commas between the title and every field. The same twelve tasks
+ran twice per model again on 2026-12-20, for $0.1092.
+
+| Model | Compact before | Compact now |
+| --- | ---: | ---: |
+| `gpt-4.1-mini-2025-04-14` | 11/24 | 18/24 |
+| `claude-sonnet-5-5` | 23/24 | 23/24 |
+| `gemini-4-hydrogen` | 24/24 | 24/24 |
+| Total | 58/72 | 65/72 |
+
+GPT still dropped a comma in two answers, and the parser now names that
+mistake. The rule was written after seeing the first failures on these tasks,
+so expect less gain elsewhere. The JSX guide was not revised or rerun.
+
+### Run the comparison
+
+The runner prints the requests and scores the answers. Any client can send
+them. Write one JSON object per line with `id`, `syntax` and `answer`.
+The printed system message holds the whole guide. For the results above it
+was split at "Examples", because the adapter limits each field to 500
+characters. Scoring ignores titles.
+
+```sh
+cargo run --locked --manifest-path gallery/Cargo.toml --example bench -- tasks jsx
+cargo run --locked --manifest-path gallery/Cargo.toml --example bench -- tasks compact
+cargo run --locked --manifest-path gallery/Cargo.toml --example bench -- score answers < answers.jsonl
+```

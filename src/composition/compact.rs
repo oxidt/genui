@@ -190,8 +190,11 @@ impl<'a> Parser<'a> {
             }
             columns.push(field);
         }
-        if columns.is_empty() || !self.take(")") {
+        if columns.is_empty() {
             return Err("Expected a comma and field name, then ')'");
+        }
+        if !self.take(")") {
+            return Err("Expected ',' between fields or ')' after the last field");
         }
         let has_from = self.take("from");
         let rows = if has_from {

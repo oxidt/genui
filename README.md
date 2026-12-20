@@ -194,6 +194,9 @@ let report = layout.bind(&data)?;
 On failure, return the parser's line and column or the binding error to the
 model so it can correct the layout on its next call.
 
+Tested with Claude Sonnet 5.5 and Gemini 4 Hydrogen. Smaller models may need
+retries. See the [results](BENCHMARKS.md#compact-or-jsx).
+
 For a narrow request, `prompt_for(&[ViewKind::Bar, ViewKind::Table])`
 generates examples for just those views. Order and duplicates do not affect
 the guide, so the same capabilities produce a stable provider cache prefix.

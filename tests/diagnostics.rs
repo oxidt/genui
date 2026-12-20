@@ -34,3 +34,14 @@ fn binding_failure_is_distinct_and_a_corrected_layout_resolves() {
             .is_ok()
     );
 }
+
+#[test]
+fn a_missing_comma_names_the_fix_at_the_next_field() {
+    let error = Registry::default()
+        .parse(r#"Table("Tasks", task owner) from "/tasks""#)
+        .unwrap_err();
+    assert_eq!(
+        error,
+        "Line 1, column 21: Expected ',' between fields or ')' after the last field"
+    );
+}

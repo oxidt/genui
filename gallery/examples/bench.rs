@@ -16,6 +16,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[path = "bench/jsx.rs"]
+mod jsx;
+
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 struct Case {
@@ -46,6 +49,126 @@ fn cases() -> [Case; 3] {
             expected: r#"Compare("Plans", plan, price) from "/tiers" pick [0,2]"#,
         },
     ]
+}
+
+/// Harder layouts for comparing notations. The first three cases stay as they
+/// were, so earlier results in BENCHMARKS.md remain comparable.
+fn syntax_cases() -> Vec<Case> {
+    let mut all = Vec::from(cases());
+    for (task, data, expected) in [
+        (
+            "Show signups per week as a Line chart.",
+            json!({"growth":{"weekly":[{"week":"W1","signups":14},{"week":"W2","signups":19},{"week":"W3","signups":17}]}}),
+            r#"Line("Signups", week, signups) from "/growth/weekly""#,
+        ),
+        (
+            "Show the net total and the tax of the order amount as Figures. Select the fields from the root of the data.",
+            json!({"id":"A-9","amount":{"net":"84.00","tax":"15.96"}}),
+            r#"Figures("Order", amount/net, amount/tax)"#,
+        ),
+        (
+            "List every product with its item name and stock level in a Table.",
+            json!({"products":[{"item name":"Lamp","stock level":4},{"item name":"Desk","stock level":1}]}),
+            r#"Table("Stock", "item name", "stock level") from "/products""#,
+        ),
+        (
+            "Make a Card titled Store. Put a Row with Figures for revenue and Figures for returns inside it, then a Line of orders by day below that Row.",
+            json!({"revenue":540,"returns":3,"daily":[{"day":"Mon","orders":8},{"day":"Tue","orders":12}]}),
+            r#"Card("Store") { Row { Figures("Revenue", revenue) Figures("Returns", returns) } Line("Orders", day, orders) from "/daily" }"#,
+        ),
+        (
+            "Make a Grid of three Figures: open from /tickets, unread from /mail and due from /invoices, in that order.",
+            json!({"tickets":{"open":6},"mail":{"unread":21},"invoices":{"due":2}}),
+            r#"Grid { Figures("Tickets", open) from "/tickets" Figures("Mail", unread) from "/mail" Figures("Invoices", due) from "/invoices" }"#,
+        ),
+        (
+            "Show a Table of the invoices with number, customer, total and status, in that order.",
+            json!({"report":{"month":"May","invoices":[{"number":"R1","customer":"Ada","total":40,"status":"paid","internal":1},{"number":"R2","customer":"Bo","total":75,"status":"open","internal":2}]}}),
+            r#"Table("Invoices", number, customer, total, status) from "/report/invoices""#,
+        ),
+        (
+            "Make a Stack. First a Compare of name, memory and price for the second and fourth server. Below it a Table of region and latency.",
+            json!({"servers":[{"name":"S","memory":"2 GB","price":4},{"name":"M","memory":"4 GB","price":8},{"name":"L","memory":"8 GB","price":15},{"name":"XL","memory":"16 GB","price":29}],"regions":[{"region":"Bonn","latency":12},{"region":"Oslo","latency":31}]}),
+            r#"Stack { Compare("Servers", name, memory, price) from "/servers" pick [1,3] Table("Regions", region, latency) from "/regions" }"#,
+        ),
+        (
+            "Use an Auto view for the temperature by hour.",
+            json!({"forecast":[{"hour":"09:00","temperature":11},{"hour":"10:00","temperature":13}]}),
+            r#"Auto("Temperature", hour, temperature) from "/forecast""#,
+        ),
+        (
+            "Make a Card titled Traffic holding a Stack. In the Stack put a Grid with a Bar of visits by page and a Bar of visits by country, then a Line of visits by day after the Grid.",
+            json!({"pages":[{"page":"/","visits":90},{"page":"/docs","visits":41}],"countries":[{"country":"DE","visits":77},{"country":"AT","visits":30}],"days":[{"day":"Mon","visits":60},{"day":"Tue","visits":71}]}),
+            r#"Card("Traffic") { Stack { Grid { Bar("Pages", page, visits) from "/pages" Bar("Countries", country, visits) from "/countries" } Line("Days", day, visits) from "/days" } }"#,
+        ),
+    ] {
+        all.push(Case {
+            kinds: &[],
+            task,
+            data,
+            expected,
+        });
+    }
+    all
+}
+
+fn question(case: &Case) -> String {
+    format!(
+        "{}\nData: {}\nOutput only the layout.",
+        case.task, case.data
+    )
+}
+
+fn guide(syntax: &str) -> Result<String> {
+    match syntax {
+        "compact" => Ok(oxidt_genui::prompt()),
+        "jsx" => Ok(jsx::prompt()),
+        _ => Err("Choose compact or jsx".into()),
+    }
+}
+
+/// Score one finished answer. Both notations bind and compare the same way.
+fn check(case: &Case, syntax: &str, answer: &str) -> Result<()> {
+    let layout = match syntax {
+        "compact" => answer.parse::<Node<Show>>()?,
+        "jsx" => jsx::parse(answer)?,
+        _ => return Err("Choose compact or jsx".into()),
+    };
+    // Binding turns Auto into the view it picked, so compare that choice first.
+    let autos = |node: &Node<Show>| json!(node).to_string().matches(r#""kind":"auto""#).count();
+    if autos(&layout) != autos(&case.expected.parse()?) {
+        return Err("Use Auto only where the task asks for it".into());
+    }
+    score(case, layout.bind(&case.data)?)
+}
+
+/// Print one request per line for any client to run.
+fn print_tasks(syntax: &str) -> Result<()> {
+    let system = guide(syntax)?;
+    for (id, case) in syntax_cases().iter().enumerate() {
+        println!(
+            "{}",
+            json!({"id":id,"syntax":syntax,"system":system,"user":question(case)})
+        );
+    }
+    Ok(())
+}
+
+/// Add an error to each `{id, syntax, answer}` line. Null means it passed.
+fn score_answers() -> Result<()> {
+    let all = syntax_cases();
+    for line in std::io::stdin().lines() {
+        let mut row: Value = serde_json::from_str(&line?)?;
+        let case = row["id"].as_u64().and_then(|id| all.get(id as usize));
+        let (Some(case), Some(syntax), Some(answer)) =
+            (case, row["syntax"].as_str(), row["answer"].as_str())
+        else {
+            return Err("Expected id, syntax and answer on every line".into());
+        };
+        row["error"] = json!(check(case, syntax, answer).err().map(|e| e.to_string()));
+        println!("{row}");
+    }
+    Ok(())
 }
 
 // Titles can vary. Check the actual layout, selected rows, columns and kinds.
@@ -126,9 +249,7 @@ async fn run(provider: &str, model: &str, case: &Case, focused: bool) -> Result<
     } else {
         oxidt_genui::prompt()
     };
-    let mut messages = vec![
-        json!({"role":"user","content":format!("{}\nData: {}\nOutput only the layout.",case.task,case.data)}),
-    ];
+    let mut messages = vec![json!({"role":"user","content":question(case)})];
     let mut attempts = vec![];
     for _ in 0..2 {
         let request = if provider == "claude" {
@@ -238,8 +359,13 @@ async fn run(provider: &str, model: &str, case: &Case, focused: bool) -> Result<
 async fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     let [provider, model] = args.as_slice() else {
-        return Err("Expected PROVIDER MODEL".into());
+        return Err("Expected PROVIDER MODEL, tasks SYNTAX or score answers".into());
     };
+    match (provider.as_str(), model.as_str()) {
+        ("tasks", syntax) => return print_tasks(syntax),
+        ("score", "answers") => return score_answers(),
+        _ => {}
+    }
     let focused = env::var("GENUI_FOCUSED").as_deref() == Ok("1");
     let (mut first, mut recovered) = (0, 0);
     for case in cases() {
@@ -284,6 +410,38 @@ mod tests {
             .bind(&case.data)
             .unwrap();
         assert!(score(case, wrong).is_err());
+    }
+    #[test]
+    fn both_notations_accept_the_same_answers() {
+        for case in syntax_cases() {
+            check(&case, "compact", case.expected).unwrap();
+            let layout = case.expected.parse::<Node<Show>>().unwrap();
+            let text = jsx::write(&layout);
+            assert_eq!(jsx::parse(&text), Ok(layout));
+            check(&case, "jsx", &text).unwrap();
+        }
+        for example in jsx::prompt().lines().filter(|l| l.starts_with('<')) {
+            jsx::parse(example).unwrap();
+        }
+        let case = &cases()[0];
+        for wrong in [
+            "",
+            "<Bar",
+            "<Bar title=\"Sales\" />",
+            "<Bar fields={[\"city\",\"units\"]} from=\"/sales\" />",
+            "<Row></Card>",
+            "```<Row></Row>```",
+            "<Row from=\"/sales\"><Bar title=\"Sales\" fields={[\"city\",\"units\"]} from=\"/sales\" /></Row>",
+        ] {
+            assert!(check(case, "jsx", wrong).is_err(), "{wrong}");
+        }
+        assert!(
+            jsx::parse("<Row title=\"A\"><Auto title=\"A\" fields={[\"a\"]} /></Row>").is_err()
+        );
+        let all = syntax_cases();
+        let auto = all.iter().find(|c| c.expected.starts_with("Auto")).unwrap();
+        let line = auto.expected.replace("Auto", "Line");
+        assert!(check(auto, "compact", &line).is_err());
     }
     #[test]
     fn counts_cached_tokens_once() {
