@@ -1,6 +1,6 @@
 # Upgrading
 
-## Unreleased
+## 0.10
 
 - Cell formatters receive the column heading first. In Topcoat, replace
   `str::to_owned` with `|_, text| text.into()` as the third argument of
