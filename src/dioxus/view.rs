@@ -2,18 +2,24 @@ use super::format_with;
 use crate::{icons, layout, view::View};
 use ::dioxus::prelude::*;
 
-/// A static view or the current snapshot of a live view.
+/// A static view or the current snapshot of a live view. `format_cell`
+/// receives the column heading and the text of each cell, so the app can show
+/// a price and a date differently.
 #[component]
 pub fn ViewCard(
     mut view: View,
-    format_cell: Option<Callback<String, String>>,
+    format_cell: Option<Callback<(String, String), String>>,
     translate: Option<Callback<String, String>>,
 ) -> Element {
     let (values, most) = layout::prepare(&mut view);
-    let cell = |text: &str| format_with(format_cell, text);
+    let cell = |column: &str, text: &str| match format_cell {
+        Some(format) => format.call((column.into(), text.into())),
+        None => text.into(),
+    };
+    let shown = layout::format_rows(&view, cell);
     let content = match view.kind.as_str() {
         "metric" => {
-            let m = layout::metric_display(&view).unwrap();
+            let m = layout::metric_display(&view, &shown, cell).unwrap();
             let field = view.columns.last().unwrap();
             rsx! {
                 div { class: "flex items-center justify-between gap-3",
@@ -24,7 +30,7 @@ pub fn ViewCard(
                                 if view.columns.len() == 2 { " · " }
                             }
                             if view.columns.len() == 2 {
-                                {cell(&view.rows.last().unwrap()[0])}
+                                {shown.last().unwrap()[0].clone()}
                             }
                         }
                         p { class: "text-3xl font-semibold tabular-nums {m.color}", "{m.value}" }
@@ -59,7 +65,7 @@ pub fn ViewCard(
                                     dangerous_inner_html: body,
                                 }
                             }
-                            {cell(&view.rows[0][i])}
+                            {shown[0][i].clone()}
                         }
                         dt { class: "text-xs text-base-content/60", "{column}" }
                     }
@@ -72,8 +78,8 @@ pub fn ViewCard(
                     thead {
                         tr {
                             td {}
-                            for row in &view.rows {
-                                th { class: "font-semibold", {cell(&row[0])} }
+                            for row in &shown {
+                                th { class: "font-semibold", "{row[0]}" }
                             }
                         }
                     }
@@ -81,8 +87,8 @@ pub fn ViewCard(
                         for (i, column) in view.columns.iter().enumerate().skip(1) {
                             tr {
                                 th { class: "font-normal text-base-content/60", "{column}" }
-                                for row in &view.rows {
-                                    td { {cell(&row[i])} }
+                                for row in &shown {
+                                    td { "{row[i]}" }
                                 }
                             }
                         }
@@ -92,11 +98,11 @@ pub fn ViewCard(
         },
         "bar" => rsx! {
             ul { class: "space-y-1.5",
-                for (row, value) in view.rows.iter().zip(values) {
+                for (row, value) in shown.iter().zip(values) {
                     li {
                         class: "grid grid-cols-[minmax(0,8rem)_1fr_auto] items-center gap-3",
-                        title: format!("{}: {}", cell(&row[0]), row[1]),
-                        span { class: "truncate text-base-content/70", {cell(&row[0])} }
+                        title: "{row[0]}: {row[1]}",
+                        span { class: "truncate text-base-content/70", "{row[0]}" }
                         span { class: "h-2.5",
                             span {
                                 class: if value < 0.0 { "block h-full rounded-r bg-error/70" } else { "block h-full rounded-r bg-base-content/70" },
@@ -110,7 +116,7 @@ pub fn ViewCard(
         },
         "line" => {
             let (points, dots) = layout::line_points(&values);
-            let label = |row: &[String]| format!("{}: {}", cell(&row[0]), row[1]);
+            let label = |row: &[String]| format!("{}: {}", row[0], row[1]);
             rsx! {
                 svg {
                     view_box: "0 0 320 108",
@@ -133,8 +139,9 @@ pub fn ViewCard(
                         stroke_linejoin: "round",
                         stroke_linecap: "round",
                     }
-                    for (row, (x, y)) in view.rows.iter().zip(dots) {
+                    for ((row, value), (x, y)) in shown.iter().zip(&values).zip(dots) {
                         circle {
+                            "data-value": "{value}",
                             cx: "{x:.1}",
                             cy: "{y:.1}",
                             r: 4,
@@ -146,8 +153,8 @@ pub fn ViewCard(
                     }
                 }
                 p { class: "mt-1 flex justify-between text-xs text-base-content/60",
-                    span { {label(&view.rows[0])} }
-                    if let Some(last) = view.rows.last() {
+                    span { {label(&shown[0])} }
+                    if let Some(last) = shown.last() {
                         span { {label(last)} }
                     }
                 }
@@ -164,10 +171,10 @@ pub fn ViewCard(
                         }
                     }
                     tbody {
-                        for row in &view.rows {
+                        for (row, source) in shown.iter().zip(&view.rows) {
                             tr {
-                                for text in row {
-                                    td { {cell(text)} }
+                                for (text, source) in row.iter().zip(source) {
+                                    td { "data-value": layout::raw(source, text), "{text}" }
                                 }
                             }
                         }
@@ -202,7 +209,7 @@ pub fn ViewCard(
 #[component]
 pub fn CompositionCard(
     composition: crate::composition::Composition,
-    format_cell: Option<Callback<String, String>>,
+    format_cell: Option<Callback<(String, String), String>>,
     translate: Option<Callback<String, String>>,
 ) -> Element {
     use crate::composition::{Composition, Node};

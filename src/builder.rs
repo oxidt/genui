@@ -42,12 +42,17 @@ pub fn inspect(data: &Value) -> Vec<Group> {
         if out.len() >= 64 || path.len() > 512 {
             return;
         }
-        let rows = match value {
-            Value::Array(a) => &a[..a.len().min(MAX_ROWS)],
-            Value::Object(_) => std::slice::from_ref(value),
+        // A view shows either the first or the last rows, so check both ends.
+        let rows: Vec<&Value> = match value {
+            Value::Array(a) => {
+                let head = a.len().min(MAX_ROWS);
+                let tail = a.len().saturating_sub(MAX_ROWS).max(head);
+                a[..head].iter().chain(&a[tail..]).collect()
+            }
+            Value::Object(_) => vec![value],
             _ => return,
         };
-        let Some(object) = rows.first().and_then(Value::as_object) else {
+        let Some(object) = rows.first().and_then(|row| row.as_object()) else {
             return;
         };
         let mut group = Group {
@@ -109,6 +114,42 @@ pub fn inspect(data: &Value) -> Vec<Group> {
     let mut groups = Vec::new();
     walk(data, String::new(), &mut groups);
     groups
+}
+
+/// Names listed when a selection fails. Enough to correct it, short enough to resend.
+const MAX_NAMES: usize = 24;
+
+/// Pointers a view can read rows from.
+pub(crate) fn row_groups(data: &Value) -> Vec<String> {
+    let groups = inspect(data).into_iter().map(|g| g.rows);
+    groups.take(MAX_NAMES).collect()
+}
+
+/// Fields a view can name at `rows`, including `a/b` inside nested objects.
+/// Without any, the pointers that do lead to fields.
+pub(crate) fn fields(data: &Value, rows: &str, numeric: bool) -> Vec<String> {
+    let mut names = Vec::new();
+    for group in inspect(data) {
+        let Some(nested) = group.rows.strip_prefix(rows) else {
+            continue;
+        };
+        let prefix = match nested.strip_prefix('/') {
+            None if nested.is_empty() => String::new(),
+            Some(path) if !group.list => format!("{path}/"),
+            _ => continue,
+        };
+        let columns = if numeric {
+            group.numbers
+        } else {
+            group.columns
+        };
+        names.extend(columns.iter().map(|name| format!("{prefix}{name}")));
+    }
+    if names.is_empty() && !numeric {
+        return row_groups(data);
+    }
+    names.truncate(MAX_NAMES);
+    names
 }
 
 impl Group {

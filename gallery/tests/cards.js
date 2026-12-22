@@ -160,6 +160,19 @@
       snapshot(unit.body.innerHTML);
       check(!el('[aria-pressed="true"]'), "reset when the unit changes");
 
+      // The app formatted these cells. Sorting and plotting use data-value.
+      const euros = new DOMParser().parseFromString(html.table + html.line, "text/html");
+      ["1000", "9", "20"].forEach((value, i) => {
+        const cell = euros.querySelectorAll("td:last-child")[i];
+        cell.dataset.value = value;
+        cell.textContent = "€" + Number(value).toLocaleString("de");
+      });
+      for (const title of euros.querySelectorAll("circle title")) title.textContent = title.textContent.replace(": ", ": €");
+      snapshot(euros.body.innerHTML);
+      el("th:last-child button").click();
+      check([...root.querySelectorAll(".gu-scroll td:last-child")].map(td => td.textContent).join() === "€9,€20,€1.000", "sort formatted cells");
+      check(el(".gu-axis").textContent.includes("134"), "plot formatted values");
+
       await render("survey");
       const train = el('input[value="Train"]');
       const visible = () => new FormData(root).has("field_3");

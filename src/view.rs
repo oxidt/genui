@@ -8,11 +8,12 @@
 //! Nothing in this module knows about the assistant: it takes a request and
 //! a JSON text and returns rows of text, ready for any renderer.
 
-use crate::metric::Goal;
+use crate::{builder, metric::Goal};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// The most rows and columns a view holds; more are cut off.
+/// The most rows and columns a view holds; more are cut off. A line or a
+/// metric keeps the last rows, every other view the first.
 pub const MAX_ROWS: usize = 50;
 pub const MAX_COLUMNS: usize = 6;
 const MAX_TEXT: usize = 200;
@@ -39,11 +40,31 @@ pub struct Show {
     pub goal: Option<Goal>,
 }
 
+/// Why a selection does not fit the data. Holds field names, never values.
+#[derive(Debug)]
+pub(crate) struct Misfit {
+    pub message: &'static str,
+    /// The requested field or pointer that caused it.
+    pub name: Option<String>,
+    /// What the data offers instead.
+    pub available: Vec<String>,
+}
+
+impl From<&'static str> for Misfit {
+    fn from(message: &'static str) -> Self {
+        Self {
+            message,
+            name: None,
+            available: vec![],
+        }
+    }
+}
+
 impl Show {
     /// Bind an existing selection to fresh JSON. No field discovery on refresh.
     /// Builder views omit icons that might depend on unselected sibling fields.
     pub fn render(&self, data: &Value) -> Result<View, &'static str> {
-        let mut view = project(self, data)?;
+        let mut view = project(self, data).map_err(|e| e.message)?;
         view.icons.clear();
         Ok(view)
     }
@@ -114,21 +135,26 @@ pub(crate) fn empty_view(show: &Show) -> Result<View, &'static str> {
     })
 }
 
-pub(crate) fn project_row(show: &Show, item: &Value) -> Result<Vec<String>, &'static str> {
+const NOT_NUMBERS: &str = "The second column of a chart must hold numbers";
+const NOT_READINGS: &str = "The last metric field must hold numbers";
+
+/// An error carries the place of the column at fault.
+pub(crate) fn project_row(show: &Show, item: &Value) -> Result<Vec<String>, (usize, &'static str)> {
     let mut cells = Vec::new();
-    for column in &show.columns {
+    for (at, column) in show.columns.iter().enumerate() {
         let value = item
             .pointer(&format!("/{column}"))
-            .ok_or("A column names a field the rows do not have")?;
-        cells.push(text(value).ok_or(
+            .ok_or((at, "A column names a field the rows do not have"))?;
+        cells.push(text(value).ok_or((
+            at,
             "A column holds a group of fields: name one inside it, such as \"price/total\"",
-        )?);
+        ))?);
     }
     if matches!(show.kind.as_str(), "line" | "bar") && number(&cells[1]).is_none() {
-        return Err("The second column of a chart must hold numbers");
+        return Err((1, NOT_NUMBERS));
     }
     if show.kind == "metric" && cells.last().and_then(|v| number(v)).is_none() {
-        return Err("The last metric field must hold numbers");
+        return Err((cells.len() - 1, NOT_READINGS));
     }
     Ok(cells)
 }
@@ -136,25 +162,34 @@ pub(crate) fn project_row(show: &Show, item: &Value) -> Result<Vec<String>, &'st
 /// Build the view `show` asks for from the JSON text `source`.
 pub fn view(show: &Show, source: &str) -> Result<View, &'static str> {
     let document: Value = serde_json::from_str(source).map_err(|_| "The result is not JSON")?;
-    project(show, &document)
+    project(show, &document).map_err(|e| e.message)
 }
 
-pub(crate) fn project(show: &Show, document: &Value) -> Result<View, &'static str> {
+pub(crate) fn project(show: &Show, document: &Value) -> Result<View, Misfit> {
+    let wrong_rows = |message| Misfit {
+        message,
+        name: Some(show.rows.clone()),
+        available: builder::row_groups(document),
+    };
     let mut result = empty_view(show)?;
     let kind = show.kind.as_str();
     let found = document
         .pointer(&show.rows)
-        .ok_or("rows does not point at anything in the result")?;
+        .ok_or_else(|| wrong_rows("rows does not point at anything in the result"))?;
     let items: Vec<&Value> = match found {
         Value::Array(items) => items.iter().collect(),
         object @ Value::Object(_) => vec![object],
-        _ => return Err("rows must point at an array of objects, or at one object"),
+        _ => {
+            return Err(wrong_rows(
+                "rows must point at an array of objects, or at one object",
+            ));
+        }
     };
     let items = if show.pick.is_empty() {
         items
     } else {
         if kind != "compare" {
-            return Err("Only a comparison picks rows");
+            return Err("Only a comparison picks rows".into());
         }
         show.pick
             .iter()
@@ -164,25 +199,33 @@ pub(crate) fn project(show: &Show, document: &Value) -> Result<View, &'static st
     };
     if kind == "compare" && !(2..=4).contains(&items.len()) {
         return Err(
-            "A comparison takes two to four options: name them with pick, their places in rows from 0",
+            "A comparison takes two to four options: name them with pick, their places in rows from 0".into(),
         );
     }
-    // Metric series are ordered oldest to newest. Keep the latest window.
-    let items = if kind == "metric" {
-        if found.is_object() && show.columns.len() != 1 {
-            return Err("Pick one numeric field for a single reading");
-        }
-        let start = items.len().saturating_sub(MAX_ROWS);
-        &items[start..]
-    } else {
-        &items[..]
-    };
-    let keep = if kind == "figures" { 1 } else { MAX_ROWS };
-    if kind != "figures" {
-        result.more = items.len().saturating_sub(keep);
+    if kind == "metric" && found.is_object() && show.columns.len() != 1 {
+        return Err("Pick one numeric field for a single reading".into());
     }
-    for item in items.iter().take(keep) {
-        let cells = project_row(show, item)?;
+    let keep = if kind == "figures" { 1 } else { MAX_ROWS };
+    let hidden = items.len().saturating_sub(keep);
+    if !matches!(kind, "figures" | "metric") {
+        result.more = hidden;
+    }
+    // Lines and metrics are ordered oldest to newest. Keep the latest window.
+    let start = if matches!(kind, "line" | "metric") {
+        hidden
+    } else {
+        0
+    };
+    for item in items[start..].iter().take(keep) {
+        let cells = project_row(show, item).map_err(|(at, message)| Misfit {
+            message,
+            name: show.columns.get(at).cloned(),
+            available: builder::fields(
+                document,
+                &show.rows,
+                matches!(message, NOT_NUMBERS | NOT_READINGS),
+            ),
+        })?;
         if kind == "figures" {
             result.icons = show
                 .columns
@@ -194,7 +237,7 @@ pub(crate) fn project(show: &Show, document: &Value) -> Result<View, &'static st
         result.rows.push(cells);
     }
     if result.rows.is_empty() {
-        return Err("There are no rows to show");
+        return Err("There are no rows to show".into());
     }
     if kind == "auto" {
         result.kind = automatic_kind(show, &result).into();

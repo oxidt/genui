@@ -26,6 +26,7 @@ impl Registry {
                     | "Line"
                     | "Bar"
                     | "Compare"
+                    | "Metric"
                     | "Auto"
                     | "Form"
                     | "Multi"
@@ -63,8 +64,8 @@ impl Registry {
         source: &Value,
     ) -> Result<super::Composition, super::ValidationError> {
         parse(input, |parser| parser.node(1, self))?
-            .bind(source)
-            .map_err(|message| super::ValidationError::Binding { message })
+            .fit(source)
+            .map_err(Into::into)
     }
 
     pub fn stream(&self, source: Value) -> LiveLayout {

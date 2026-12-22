@@ -15,13 +15,13 @@ enum Goal: Decodable, Equatable, Sendable {
         else { self = .atMost(try box.decode(Double.self, forKey: .atMost)) }
     }
 
-    func status(_ current: Double) -> (met: Bool, text: String) {
+    func status(_ current: Double, format: (String) -> String = { $0 }) -> (met: Bool, text: String) {
         let (met, sign, value) = switch self {
         case .atLeast(let value): (current >= value, "≥", value)
         case .atMost(let value): (current <= value, "≤", value)
         }
         let target = value == value.rounded() && abs(value) < 1e15 ? String(format: "%.0f", value) : "\(value)"
-        return (met, "\(met ? "On" : "Off") target · \(sign) \(target)")
+        return (met, "\(met ? "On" : "Off") target · \(sign) \(format(target))")
     }
 }
 
@@ -30,7 +30,7 @@ struct Metric: Equatable {
     let values: [Double]
     let comparison: String
 
-    init?(_ report: Report) {
+    init?(_ report: Report, format: CellFormat = { _, text in text }) {
         guard report.kind == "metric", (1...2).contains(report.columns.count) else { return nil }
         values = report.rows.compactMap { $0.last.flatMap(Double.init) }.filter(\.isFinite)
         guard !values.isEmpty, values.count == report.rows.count else { return nil }
@@ -49,24 +49,26 @@ struct Metric: Equatable {
         }
         let percent = change / abs(previous) * 100
         if percent.isFinite { text += String(format: " (%+.1f%%)", percent) }
-        comparison = text + " vs " + report.rows[report.rows.count - 2].joined(separator: " · ")
+        comparison = text + " vs " + report.formatted(report.rows[report.rows.count - 2], format).joined(separator: " · ")
     }
 }
 
 struct MetricView: View {
     let report: Report
     let metric: Metric
+    let format: CellFormat
 
     var body: some View {
         let field = report.columns.last!
-        let status = report.goal?.status(metric.values.last!)
+        let latest = report.formatted(report.rows.last!, format)
+        let status = report.goal?.status(metric.values.last!) { format(field, $0) }
         let color: Color = status.map { $0.met ? .green : .red } ?? .primary
         let label = (field.lowercased() == report.title.lowercased() ? [] : [field])
-            + report.rows.last!.dropLast()
+            + latest.dropLast()
         HStack {
             VStack(alignment: .leading) {
                 if !label.isEmpty { Text(label.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
-                Text(report.rows.last!.last!).font(.largeTitle.bold()).foregroundStyle(color)
+                Text(latest.last!).font(.largeTitle.bold()).foregroundStyle(color)
             }
             if metric.values.count > 1 {
                 // Scale first, so opposite extremes cannot overflow the axis.

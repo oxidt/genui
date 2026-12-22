@@ -13,7 +13,7 @@ private func cards() throws -> [Card] {
     let fixtures = try cards()
     #expect(fixtures.count == 8)
     for card in fixtures {
-        let view = CardView(card, onReply: { _ in }, onSubmit: { _ in }).frame(width: 350)
+        let view = CardView(card, formatCell: { "\($0) \($1)" }, onReply: { _ in }, onSubmit: { _ in }).frame(width: 350)
         #if os(macOS)
         let size = NSHostingView(rootView: view).fittingSize
         #else
@@ -58,6 +58,14 @@ private func report(_ rows: String, goal: String = "null") throws -> Report {
     #expect(Metric(try report(#"[["Mon","-4"],["Tue","-4"]]"#))?.comparison == "+0 (+0.0%) vs Mon · -4")
     #expect(Metric(try report(#"[["Mon","8"]]"#))?.comparison == "")
     #expect(Metric(try report(#"[["Mon","8"],["Tue","many"]]"#)) == nil)
+}
+
+@Test func formattingKnowsTheColumn() throws {
+    let euros = { (column: String, text: String) in column == "Hits" ? "€\(text)" : text.uppercased() }
+    let visits = try report(#"[["Mon","8"],["Tue","12"]]"#, goal: #"{"at_least":10}"#)
+    #expect(visits.formatted(visits.rows[1], euros) == ["TUE", "€12"])
+    #expect(Metric(visits, format: euros)?.comparison == "+4 (+50.0%) vs MON · €8")
+    #expect(visits.goal?.status(12) { euros("Hits", $0) }.text == "On target · ≥ €10")
 }
 
 @Test func metricTargetsIncludeTheBoundary() throws {

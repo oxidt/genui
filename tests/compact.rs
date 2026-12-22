@@ -17,7 +17,7 @@ fn model_examples_parse_and_bind_to_the_result() {
             layout.bind(&source).unwrap().root().view_count()
         })
         .collect();
-    assert_eq!(counts, [2, 3]);
+    assert_eq!(counts, [3, 3]);
 }
 
 #[test]
@@ -110,4 +110,36 @@ fn expressions_cannot_supply_data_or_bypass_view_validation() {
                 .is_err()
         );
     }
+}
+
+#[test]
+fn metrics_take_an_optional_target() {
+    let data = json!({"days":[{"day":"Mon","total":8},{"day":"Tue","total":12}], "total": 3});
+    let build = |input: &str| input.parse::<Node<Show>>().unwrap().bind(&data);
+    for (input, goal) in [
+        (r#"Metric("Orders", day, total) from "/days""#, json!(null)),
+        (r#"Metric("Orders", total)"#, json!(null)),
+        (
+            r#"Metric("Orders", day, total) from "/days" at_least 10"#,
+            json!({"at_least": 10.0}),
+        ),
+        (
+            r#"Row { Metric("Orders", total) at_most 2.5 }"#,
+            json!({"at_most": 2.5}),
+        ),
+    ] {
+        let report = json!(build(input).unwrap());
+        let view = report.pointer("/row/0/view").unwrap_or(&report["view"]);
+        assert_eq!(view["kind"], "metric");
+        assert_eq!(view["goal"], goal, "{input}");
+    }
+    for input in [
+        r#"Metric("Orders", total) at_least"#,
+        r#"Metric("Orders", total) at_least ten"#,
+        r#"Metric("Orders", total) at_least 1e999"#,
+        r#"Figures("Orders", total) at_least 10"#,
+    ] {
+        assert!(input.parse::<Node<Show>>().is_err(), "{input}");
+    }
+    assert!(build(r#"Metric("Orders", day, total, total) from "/days""#).is_err());
 }

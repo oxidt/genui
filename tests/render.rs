@@ -14,7 +14,7 @@ use topcoat::{
 
 async fn html(card: View) -> String {
     let cx = Cx::new();
-    view_card(&cx, card, str::to_owned, str::to_owned)
+    view_card(&cx, card, |_, text| text.into(), str::to_owned)
         .single()
         .await
         .unwrap()
