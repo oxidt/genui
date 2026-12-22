@@ -7,7 +7,7 @@ license = "MIT"
 description = "Typed, data-backed cards with optional Topcoat and Dioxus rendering"
 links = "oxidt_genui"
 repository = "https://github.com/oxidt/genui"
-publish = ["oxidt", "tohau"]
+publish = false
 
 [features]
 dioxus = ["dep:dioxus", "dep:oxidt-icons"]
