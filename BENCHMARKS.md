@@ -6,8 +6,9 @@ request and at most one retry with parser, binding or scoring feedback.
 The score checks layout structure and bound cells, ignoring heading text.
 A syntactically valid chart of the wrong data fails.
 
-All results below predate `Metric` in the guide and errors that name the field
-at fault. The guide is longer now, so expect more input tokens.
+Only [Metric in the guide](#metric-in-the-guide) measures the current guide.
+The other results used shorter guides without `Metric`, so expect more input
+tokens.
 
 ## Local results
 
@@ -144,12 +145,36 @@ GPT still dropped a comma in two answers, and the parser now names that
 mistake. The rule was written after seeing the first failures on these tasks,
 so expect less gain elsewhere. The JSX guide was not revised or rerun.
 
+### Metric in the guide
+
+0.10.0 teaches `Metric`. The first wording made GPT worse, so the guide now
+also says that every view starts with a quoted title, with an example. The
+same twelve tasks ran twice per model on 2026-12-22.
+
+| Model | 0.9.1 | First wording | 0.10.0 |
+| --- | ---: | ---: | ---: |
+| `gpt-4.1-mini-2025-04-14` | 18/24 | 11/24 | 15/24 |
+| `claude-sonnet-5-5` | 23/24 | 24/24 | 24/24 |
+| `gemini-4-hydrogen` | 24/24 | 24/24 | 24/24 |
+| Total | 65/72 | 59/72 | 63/72 |
+
+The longer rules no longer fit the adapter's system message, so the last rule
+line went in an earlier turn. The 0.9.1 guide sent that way scored 16/24 with
+GPT. Two shorter wordings that kept the old title rule scored 12/24 and 13/24.
+The new title rule was written after seeing failures on these tasks, and
+24 answers per model are few, so small differences mean little.
+
+None of the twelve tasks needs a `Metric`. In two extra requests, one with a
+target, Claude and Gemini each wrote both correctly. GPT failed both: it left
+out a comma once and the braces of the `Row` once. All calls, including the
+rejected wordings, cost $0.30.
+
 ### Run the comparison
 
 The runner prints the requests and scores the answers. Any client can send
 them. Write one JSON object per line with `id`, `syntax` and `answer`.
-The printed system message holds the whole guide. For the results above it
-was split at "Examples", because the adapter limits each field to 500
+The printed system message holds the whole guide. For the results before
+0.10.0 it was split at "Examples", because the adapter limits each field to 500
 characters. Scoring ignores titles.
 
 ```sh

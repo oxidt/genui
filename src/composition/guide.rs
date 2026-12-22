@@ -6,8 +6,8 @@ use crate::view::MAX_COLUMNS;
 pub fn prompt() -> String {
     format!(
         r#"Write one layout without Markdown. Name existing fields (a/b or "item name"). No data literals, inputs or actions.
-Use JSON strings for titles and optional from pointers (default root). Put commas between the title and every field, spaces between children.
-Max {MAX_NODES} nodes, {MAX_DEPTH} levels, 1-{MAX_COLUMNS} fields per view. Auto chooses a view for the named fields. Figures uses the first row. Bar and Line take label then number. Compare takes name then attributes for 2-4 rows. Optional pick uses zero-based indices. Metric takes an optional label then number, oldest row first, and shows the latest value and its change. Add at_least or at_most only for a target the user gave.
+Start every view with a quoted title, then its fields, all separated by commas: Table("Team", person, role). Optional from takes a quoted JSON pointer (default root). Put spaces between children.
+Max {MAX_NODES} nodes, {MAX_DEPTH} levels, 1-{MAX_COLUMNS} fields per view. Auto chooses a view for the named fields. Figures uses the first row. Bar, Line and Metric take label then number. Metric shows the last row; at_least or at_most only for a target the user gave. Compare takes name then attributes for 2-4 rows. Optional pick uses zero-based indices.
 Examples (one per line):
 Card("Sales") {{ Row {{ {} {} {} }} }}
 Stack {{ Grid {{ {} {} }} {} }}"#,

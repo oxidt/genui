@@ -111,8 +111,8 @@ let instructions = oxidt_genui::prompt();
 let report = Registry::default().resolve(&reply, &data)?;
 ```
 
-Tested with Claude Sonnet 5.5 and Gemini 4 Hydrogen, before the guide
-included `Metric`. Smaller models may need retries. See the [results](../BENCHMARKS.md#compact-or-jsx).
+Tested with Claude Sonnet 5.5 and Gemini 4 Hydrogen. Smaller models may need
+retries. See the [results](../BENCHMARKS.md#metric-in-the-guide).
 
 For a narrow request, `prompt_for(&[ViewKind::Bar, ViewKind::Table])`
 generates examples for just those views. Order and duplicates do not affect

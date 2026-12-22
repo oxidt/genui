@@ -2,7 +2,7 @@
 use oxidt_genui::{composition::Node, view::Show};
 use serde::de::DeserializeOwned;
 
-/// The library guide with only the notation changed.
+/// The library guide of 0.9 with only the notation changed.
 pub fn prompt() -> String {
     r#"Write one layout as JSX without Markdown. Name existing fields ("a/b" or "item name"). No data literals, inputs or actions.
 Every view and Card takes a title. Optional from is a JSON pointer (default root).
