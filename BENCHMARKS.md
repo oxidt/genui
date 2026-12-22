@@ -6,6 +6,9 @@ request and at most one retry with parser, binding or scoring feedback.
 The score checks layout structure and bound cells, ignoring heading text.
 A syntactically valid chart of the wrong data fails.
 
+All results below predate `Metric` in the guide and errors that name the field
+at fault. The guide is longer now, so expect more input tokens.
+
 ## Local results
 
 One run per configuration with llama.cpp and Qwen2.5 Coder Instruct Q4_K_M.
