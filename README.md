@@ -25,14 +25,14 @@ fields available. Send it back to the model for another try.
 ## Install
 
 ```toml
-oxidt-genui = { git = "https://github.com/oxidt/genui", tag = "v0.9.1", features = ["topcoat"] }
+oxidt-genui = { git = "https://github.com/oxidt/genui", tag = "v0.10.0", features = ["topcoat"] }
 ```
 
 Use the feature `topcoat` or `dioxus` for a web renderer. Without a feature you
 get the data types and validation. The renderers use
 [Oxidt Icons](https://github.com/oxidt/oxidt-icons) for weather and location symbols.
 
-For SwiftUI, add `https://github.com/oxidt/genui` at version `0.9.1` in Xcode
+For SwiftUI, add `https://github.com/oxidt/genui` at version `0.10.0` in Xcode
 and link `OxidtGenUI`. It requires Swift 6 and iOS 17 or macOS 14.
 
 ## Render
