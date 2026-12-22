@@ -74,12 +74,39 @@ pub(crate) struct MetricDisplay {
     pub color: &'static str,
 }
 
-pub(crate) fn metric_display(view: &View) -> Option<MetricDisplay> {
+/// Every cell as the app formats it, given the column heading and source text.
+pub(crate) fn format_rows(view: &View, cell: impl Fn(&str, &str) -> String) -> Vec<Vec<String>> {
+    let format = |row: &Vec<String>| {
+        // A fallback table can hold rows of any length.
+        let headings = view
+            .columns
+            .iter()
+            .map(String::as_str)
+            .chain(std::iter::repeat(""));
+        headings
+            .zip(row)
+            .map(|(column, text)| cell(column, text))
+            .collect()
+    };
+    view.rows.iter().map(format).collect()
+}
+
+/// The source text behind a formatted cell. The web script sorts and plots it.
+pub(crate) fn raw<'a>(text: &'a str, shown: &str) -> Option<&'a str> {
+    (text != shown).then_some(text)
+}
+
+/// `shown` holds the formatted rows. `cell` formats the target like its column.
+pub(crate) fn metric_display(
+    view: &View,
+    shown: &[Vec<String>],
+    cell: impl Fn(&str, &str) -> String,
+) -> Option<MetricDisplay> {
     use crate::metric::Goal;
     let metric = view.metric()?;
     let current = *metric.values.last()?;
     let mut comparison = String::new();
-    if let [.., previous, _] = view.rows.as_slice() {
+    if let [.., previous, _] = shown {
         if let Some(delta) = metric.change {
             if delta != 0. && delta.abs() < 0.005 {
                 comparison.push_str(&format!("{delta:+.2e}"));
@@ -110,7 +137,8 @@ pub(crate) fn metric_display(view: &View) -> Option<MetricDisplay> {
             } else {
                 "≤"
             };
-            (format!("{label} · {op} {}", goal.value()), color)
+            let target = cell(view.columns.last()?, &goal.value().to_string());
+            (format!("{label} · {op} {target}"), color)
         }
         None => (String::new(), "text-base-content"),
     };
@@ -118,7 +146,7 @@ pub(crate) fn metric_display(view: &View) -> Option<MetricDisplay> {
     let scale = metric.values.iter().map(|v| v.abs()).fold(1.0, f64::max);
     let normalized = metric.values.iter().map(|v| v / scale).collect::<Vec<_>>();
     Some(MetricDisplay {
-        value: view.rows.last()?.last()?.clone(),
+        value: shown.last()?.last()?.clone(),
         points: if normalized.len() > 1 {
             line_points(&normalized).0
         } else {

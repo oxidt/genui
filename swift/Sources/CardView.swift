@@ -6,12 +6,16 @@ public struct CardView: View {
     private let card: Card
     private let reply: ((String) -> Void)?
     private let submit: (([(String, String)]) -> Void)?
+    private let format: CellFormat
 
-    public init(_ card: Card, onReply: ((String) -> Void)? = nil,
+    /// `formatCell` receives the column heading and the text of each cell.
+    public init(_ card: Card, formatCell: @escaping (String, String) -> String = { _, text in text },
+                onReply: ((String) -> Void)? = nil,
                 onSubmit: (([(String, String)]) -> Void)? = nil) {
         self.card = card
         reply = onReply
         submit = onSubmit
+        format = formatCell
     }
 
     public var body: some View {
@@ -55,18 +59,21 @@ public struct CardView: View {
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             } label: { Text(list.title) }
-        default: LayoutView(node: card.content)
+        default: LayoutView(node: card.content, format: format)
         }
     }
 }
 
+typealias CellFormat = (String, String) -> String
+
 private struct LayoutView: View {
     let node: Card.Content
+    let format: CellFormat
     var body: some View {
         switch node {
-        case .view(let report): ReportView(report: report)
+        case .view(let report): ReportView(report: report, format: format)
         case .group(let kind, let title, let children):
-            let parts = ForEach(children.indices, id: \.self) { LayoutView(node: children[$0]) }
+            let parts = ForEach(children.indices, id: \.self) { LayoutView(node: children[$0], format: format) }
             if let title {
                 GroupBox { VStack { parts } } label: { Text(title) }
             } else if kind == "stack" {
@@ -86,14 +93,16 @@ private struct LayoutView: View {
 
 private struct ReportView: View {
     let report: Report
+    let format: CellFormat
     @State private var filter = ""
     @State private var column: Int?
     @State private var descending = false
     @State private var point: Int?
 
+    /// Search what the reader sees. Sort by the source text.
     private var rows: [[String]] {
         let matches = report.rows.filter { row in
-            filter.isEmpty || row.contains { $0.localizedCaseInsensitiveContains(filter) }
+            filter.isEmpty || report.formatted(row, format).contains { $0.localizedCaseInsensitiveContains(filter) }
         }
         guard let column, report.columns.indices.contains(column) else { return matches }
         return matches.sorted { a, b in
@@ -118,7 +127,8 @@ private struct ReportView: View {
                             }
                         }
                     }
-                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                    ForEach(Array(rows.enumerated()), id: \.offset) { _, source in
+                        let row = report.formatted(source, format)
                         GridRow {
                             ForEach(row.indices, id: \.self) { i in Text(row[i]) }
                         }
@@ -129,13 +139,14 @@ private struct ReportView: View {
     }
 
     var body: some View {
+        let shown = report.rows.map { report.formatted($0, format) }
         GroupBox {
             VStack(alignment: .leading) {
-                if let metric = Metric(report) {
-                    MetricView(report: report, metric: metric)
+                if let metric = Metric(report, format: format) {
+                    MetricView(report: report, metric: metric, format: format)
                 } else if report.kind == "figures" && report.rows.count == 1 {
                     ForEach(report.columns.indices, id: \.self) { i in
-                        Text(report.rows[0][i]).font(.title2.bold())
+                        Text(shown[0][i]).font(.title2.bold())
                         Text(report.columns[i]).font(.caption)
                     }
                 } else if report.kind == "compare" {
@@ -144,7 +155,7 @@ private struct ReportView: View {
                             ForEach(report.columns.indices, id: \.self) { i in
                                 GridRow {
                                     Text(report.columns[i]).bold()
-                                    ForEach(report.rows.indices, id: \.self) { j in Text(report.rows[j][i]) }
+                                    ForEach(shown.indices, id: \.self) { j in Text(shown[j][i]) }
                                 }
                             }
                         }
@@ -157,21 +168,21 @@ private struct ReportView: View {
                         let x = PlottableValue.value("Index", i)
                         let y = PlottableValue.value(report.columns[1], Double(row[1])!)
                         if report.kind == "line" {
-                            LineMark(x: x, y: y).symbol(.circle).accessibilityLabel(row[0])
+                            LineMark(x: x, y: y).symbol(.circle).accessibilityLabel(shown[i][0]).accessibilityValue(shown[i][1])
                         } else {
-                            BarMark(x: x, y: y).accessibilityLabel(row[0])
+                            BarMark(x: x, y: y).accessibilityLabel(shown[i][0]).accessibilityValue(shown[i][1])
                         }
                     }
                     .chartXAxis {
                         AxisMarks { value in
                             if let i = value.as(Int.self), report.rows.indices.contains(i) {
-                                AxisValueLabel { Text(report.rows[i][0]) }
+                                AxisValueLabel { Text(shown[i][0]) }
                             }
                         }
                     }
                     .chartXSelection(value: $point).frame(height: 180)
                     if let point, report.rows.indices.contains(point) {
-                        Text(report.rows[point].joined(separator: ": ")).monospacedDigit()
+                        Text(shown[point].joined(separator: ": ")).monospacedDigit()
                     }
                 } else { table }
                 if let more = report.more, more > 0 { Text("\(more) more not shown").font(.caption) }

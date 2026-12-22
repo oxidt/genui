@@ -51,7 +51,8 @@ function tableControls(table, tools, labels) {
       if (current === "descending") return body.replaceChildren(...rows);
       const descending = current === "ascending";
       header.setAttribute("aria-sort", descending ? "descending" : "ascending");
-      const value = row => row.cells[index]?.textContent.trim() ?? "";
+      // data-value holds the source text of a cell that the app formatted.
+      const value = row => (row.cells[index]?.dataset.value ?? row.cells[index]?.textContent ?? "").trim();
       const numeric = rows.every(row => value(row) !== "" && Number.isFinite(Number(value(row))));
       const sorted = rows.slice().sort((a, b) => {
         const diff = numeric ? Number(value(a)) - Number(value(b)) : collator.compare(value(a), value(b));
@@ -66,7 +67,8 @@ function pointX(width, index, count) {
   return count === 1 ? width / 2 : 16 + (width - 32) * index / (count - 1);
 }
 
-// The renderers end every point title with ": " and the raw numeric value.
+// The renderers end every point title with ": " and the value as the app shows
+// it. data-value holds the number itself.
 // Keep the value axis outside the scrolling plot and draw in CSS pixels so
 // horizontal zoom never stretches the dots, strokes or labels.
 function lineAxes(chart, points, names) {
@@ -75,7 +77,7 @@ function lineAxes(chart, points, names) {
   const axis = element("div", undefined, "gu-axis");
   scroll.replaceWith(plot);
   plot.append(axis, scroll);
-  const values = names.map(name => Number(name.slice(name.lastIndexOf(": ") + 2)));
+  const values = points.map(point => Number(point.dataset.value));
   const low = Math.min(...values);
   const high = Math.max(...values);
   const ticks = [high];

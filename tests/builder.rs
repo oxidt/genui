@@ -187,3 +187,27 @@ fn ambiguous_edits_leave_the_dashboard_alone() {
     assert!(both.refine("remove visitors", &inputs).is_err());
     assert_eq!(draft("Site A visitors", &inputs).0.len(), 1);
 }
+
+#[test]
+fn long_series_keep_the_latest_rows_and_suggestions_still_render() {
+    let mut days: Vec<_> = (1..=90)
+        .map(|n| json!({"day": format!("d{n}"), "orders": n}))
+        .collect();
+    let long = json!(days);
+    let line = suggest(&inspect(&long)).unwrap();
+    assert_eq!(line.kind, "line");
+    let view = line.render(&long).unwrap();
+    assert_eq!(
+        (view.rows[0][0].as_str(), view.rows[49][0].as_str()),
+        ("d41", "d90")
+    );
+    assert_eq!(view.more, 40);
+    let mut table = line.clone();
+    table.kind = "table".into();
+    assert_eq!(table.render(&long).unwrap().rows[0][0], "d1");
+    // A field missing from the rows a line shows is not offered.
+    days[89] = json!({"day": "d90"});
+    let gap = json!(days);
+    assert_eq!(suggest(&inspect(&gap)).unwrap().columns, ["day"]);
+    assert!(suggest(&inspect(&gap)).unwrap().render(&gap).is_ok());
+}

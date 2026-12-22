@@ -7,7 +7,9 @@ mod list;
 pub use list::block_card;
 
 use crate::icons;
-use crate::layout::{bar_width, connection, line_points, prepare};
+use crate::layout::{
+    bar_width, connection, format_rows, line_points, metric_display, prepare, raw,
+};
 use crate::live::Progress;
 use crate::view::View as Shown;
 use ::topcoat::{
@@ -52,7 +54,7 @@ pub fn progress_card(cx: &Cx, title: String, detail: String, progress: Progress)
 
 /// A line chart as SVG: one line, a dot per value that names it on hover.
 /// Only numbers and escaped text go into the markup.
-fn line_chart(view: &Shown, values: &[f64], cell: &impl Fn(&str) -> String) -> Unescaped<String> {
+fn line_chart(values: &[f64], shown: &[Vec<String>]) -> Unescaped<String> {
     let escape = |text: &str| {
         text.replace('&', "&amp;")
             .replace('<', "&lt;")
@@ -60,10 +62,10 @@ fn line_chart(view: &Shown, values: &[f64], cell: &impl Fn(&str) -> String) -> U
     };
     let (points, positions) = line_points(values);
     let mut dots = String::new();
-    for (row, (x, y)) in view.rows.iter().zip(positions) {
+    for ((row, value), (x, y)) in shown.iter().zip(values).zip(positions) {
         dots.push_str(&format!(
-            "<circle cx=\"{x:.1}\" cy=\"{y:.1}\" r=\"4\" fill=\"currentColor\" stroke=\"var(--color-base-100)\" stroke-width=\"2\"><title>{}: {}</title></circle>",
-            escape(&cell(&row[0])),
+            "<circle data-value=\"{value}\" cx=\"{x:.1}\" cy=\"{y:.1}\" r=\"4\" fill=\"currentColor\" stroke=\"var(--color-base-100)\" stroke-width=\"2\"><title>{}: {}</title></circle>",
+            escape(&row[0]),
             escape(&row[1]),
         ));
     }
@@ -74,14 +76,17 @@ fn line_chart(view: &Shown, values: &[f64], cell: &impl Fn(&str) -> String) -> U
 
 /// Render a view received from the server. An unfamiliar chart or unusable
 /// numeric series can still be displayed as a table of the original values.
+/// `cell` receives the column heading and the text of each cell, so the app
+/// can show a price and a date differently.
 pub fn view_card<'a>(
     cx: &'a Cx,
     mut view: Shown,
-    cell: impl Fn(&str) -> String + Send + Sync + 'a,
+    cell: impl Fn(&str, &str) -> String,
     translate: impl Fn(&str) -> String,
 ) -> Child<'a> {
     let (values, most) = prepare(&mut view);
-    let metric = crate::layout::metric_display(&view);
+    let shown = format_rows(&view, &cell);
+    let metric = metric_display(&view, &shown, &cell);
     let more = (view.more > 0)
         .then(|| translate("{count} more not shown").replace("{count}", &view.more.to_string()));
     let figure_icons: Vec<Option<&'static str>> =
@@ -108,10 +113,10 @@ pub fn view_card<'a>(
                             </tr>
                         </thead>
                         <tbody>
-                            for row in &view.rows {
+                            for (row, source) in shown.iter().zip(&view.rows) {
                                 <tr>
-                                    for text in row {
-                                        <td>(cell(text))</td>
+                                    for (text, source) in row.iter().zip(source) {
+                                        <td data-value=(raw(source, text))>(text)</td>
                                     }
                                 </tr>
                             }
@@ -127,7 +132,7 @@ pub fn view_card<'a>(
                                 if view.columns.len() == 2 { " · " }
                             }
                             if view.columns.len() == 2 {
-                                (cell(&view.rows.last().unwrap()[0]))
+                                (&shown.last().unwrap()[0])
                             }
                         </p>
                         <p class=(format!("text-3xl font-semibold tabular-nums {}", m.color))>(&m.value)</p>
@@ -149,7 +154,7 @@ pub fn view_card<'a>(
                     for (at, (column, text)) in view
                         .columns
                         .iter()
-                        .zip(&view.rows[0])
+                        .zip(&shown[0])
                         .enumerate() {
                         <div>
                             <dd
@@ -160,7 +165,7 @@ pub fn view_card<'a>(
                                         (icons::icon(body, 18))
                                     </span>
                                 }
-                                (cell(text))
+                                (text)
                             </dd>
                             <dt class="text-xs text-base-content/60">(column)</dt>
                         </div>
@@ -168,13 +173,13 @@ pub fn view_card<'a>(
                 </dl>
             } else if view.kind == "bar" {
                 <ul class="space-y-1.5">
-                    for (row, value) in view.rows.iter().zip(&values) {
+                    for (row, value) in shown.iter().zip(&values) {
                         <li
                             class="grid grid-cols-[minmax(0,8rem)_1fr_auto] items-center gap-3"
-                            title=(format!("{}: {}", cell(&row[0]), row[1]))
+                            title=(format!("{}: {}", row[0], row[1]))
                         >
                             <span class="truncate text-base-content/70">
-                                (cell(&row[0]))
+                                (&row[0])
                             </span>
                             <span class="h-2.5">
                                 <span
@@ -196,7 +201,7 @@ pub fn view_card<'a>(
                         <thead>
                             <tr>
                                 <td></td>
-                                for row in &view.rows {
+                                for row in &shown {
                                     <th class="font-semibold">(&row[0])</th>
                                 }
                             </tr>
@@ -205,8 +210,8 @@ pub fn view_card<'a>(
                             for (at, column) in view.columns.iter().enumerate().skip(1) {
                                 <tr>
                                     <th class="font-normal text-base-content/60">(column)</th>
-                                    for row in &view.rows {
-                                        <td>(cell(&row[at]))</td>
+                                    for row in &shown {
+                                        <td>(&row[at])</td>
                                     }
                                 </tr>
                             }
@@ -214,13 +219,13 @@ pub fn view_card<'a>(
                     </table>
                 </div>
             } else {
-                (line_chart(&view, &values, &cell))
+                (line_chart(&values, &shown))
                 <p class="mt-1 flex justify-between text-xs text-base-content/60">
                     <span>
-                        (format!("{}: {}", cell(&view.rows[0][0]), view.rows[0][1]))
+                        (format!("{}: {}", shown[0][0], shown[0][1]))
                     </span>
-                    if let Some(last) = view.rows.last() {
-                        <span>(format!("{}: {}", cell(&last[0]), last[1]))</span>
+                    if let Some(last) = shown.last() {
+                        <span>(format!("{}: {}", last[0], last[1]))</span>
                     }
                 </p>
             }
@@ -296,8 +301,8 @@ pub fn connect_card<'a>(
 pub fn composition_card<'a>(
     cx: &'a Cx,
     composition: crate::composition::Composition,
-    cell: impl Fn(&str) -> String + Clone + Send + Sync + 'a,
-    translate: impl Fn(&str) -> String + Clone + Send + Sync + 'a,
+    cell: impl Fn(&str, &str) -> String + Clone,
+    translate: impl Fn(&str) -> String + Clone,
 ) -> Child<'a> {
     use crate::composition::{Composition, Node};
     let (class, title, children) = match composition.0 {
@@ -319,13 +324,17 @@ pub fn composition_card<'a>(
             children,
         ),
     };
+    let cards: Vec<_> = children
+        .into_iter()
+        .map(|child| composition_card(cx, Composition(child), cell.clone(), translate.clone()))
+        .collect();
     Child::new(view! {
         <div data-genui="layout" class=(class)>
             if let Some(title) = &title {
                 <h3 class="font-semibold">(title)</h3>
             }
-            for child in children {
-                (composition_card(cx, Composition(child), cell.clone(), translate.clone()))
+            for card in cards {
+                (card)
             }
         </div>
     })

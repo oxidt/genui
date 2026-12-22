@@ -4,7 +4,7 @@ mod guide;
 pub use compact::{LiveLayout, Registry, ValidationError, VaultRequest};
 pub use guide::{ViewKind, prompt, prompt_for};
 
-use crate::view::{Show, View, project};
+use crate::view::{Misfit, Show, View, project};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -62,7 +62,12 @@ fn count_node(depth: usize, remaining: &mut usize) -> Result<(), &'static str> {
 
 impl Node<Show> {
     /// Resolve all children or reject the whole layout. Count containers and views.
+    /// Use [`Registry::resolve`] for an error that names the field at fault.
     pub fn bind(self, source: &Value) -> Result<Composition, &'static str> {
+        self.fit(source).map_err(|e| e.message)
+    }
+
+    fn fit(self, source: &Value) -> Result<Composition, Misfit> {
         let mut remaining = MAX_NODES;
         self.resolve(source, 1, &mut remaining).map(Composition)
     }
@@ -72,11 +77,11 @@ impl Node<Show> {
         source: &Value,
         depth: usize,
         remaining: &mut usize,
-    ) -> Result<Node<View>, &'static str> {
+    ) -> Result<Node<View>, Misfit> {
         count_node(depth, remaining)?;
         let mut bind = |children: Vec<Self>| {
             if children.is_empty() {
-                return Err("Layout groups need at least one child");
+                return Err("Layout groups need at least one child".into());
             }
             children
                 .into_iter()
@@ -86,7 +91,7 @@ impl Node<Show> {
         Ok(match self {
             Self::Card { title, children } => {
                 if !crate::plain(&title, 80) {
-                    return Err("Give the card a plain title of up to 80 characters");
+                    return Err("Give the card a plain title of up to 80 characters".into());
                 }
                 Node::Card {
                     title,

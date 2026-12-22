@@ -90,6 +90,10 @@ struct Report: Decodable, Equatable, Sendable {
     let rows: [[String]]
     let more: Int?
     let goal: Goal?
+
+    func formatted(_ row: [String], _ format: CellFormat) -> [String] {
+        zip(columns, row).map(format)
+    }
 }
 
 struct Decision: Decodable, Equatable, Sendable {

@@ -71,9 +71,9 @@ impl PreviewCard {
         let cx = Cx::new();
         let card = match self {
             Self::Composition(composition) => {
-                composition_card(&cx, composition, str::to_owned, str::to_owned)
+                composition_card(&cx, composition, |_, text| text.into(), str::to_owned)
             }
-            Self::View(view) => view_card(&cx, view, str::to_owned, str::to_owned),
+            Self::View(view) => view_card(&cx, view, |_, text| text.into(), str::to_owned),
             Self::Block(block) => block_card(&cx, block, str::to_owned, str::to_owned, |_| ()),
             Self::Decision(decision) => decision_card(&cx, decision, Some(REPLY.into())),
             Self::Form(form) => form_card(&cx, form, SUBMIT.into()),
@@ -89,6 +89,7 @@ impl PreviewCard {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use oxidt_genui::view::Show;
     use serde_json::json;
 
     #[test]
@@ -122,5 +123,62 @@ mod tests {
         });
         assert!(html.contains("<table") && html.contains("2 more not shown"));
         assert!(html.contains("item") && !html.contains("<item>") && !html.contains("<svg"));
+    }
+
+    // The app formats every cell with its column heading. Charts and sorting keep the source text.
+    fn shown(column: &str, text: &str) -> String {
+        match column {
+            "Price" => format!("{text} EUR"),
+            _ => text.to_uppercase(),
+        }
+    }
+
+    // A callback needs a running component.
+    #[component]
+    fn Formatted(view: View) -> Element {
+        rsx! {
+            ViewCard { view, format_cell: |(column, text): (String, String)| shown(&column, &text) }
+        }
+    }
+
+    async fn both(kind: &str) -> [String; 2] {
+        let show: Show = serde_json::from_value(json!({
+            "kind": kind, "title": "Costs", "columns": ["day", "price"],
+            "goal": (kind == "metric").then(|| json!({"at_most": 9}))
+        }))
+        .unwrap();
+        let data = json!([{"day":"Mon","price":1234.5},{"day":"Tue","price":8}]);
+        let view = show.render(&data).unwrap();
+        let cx = Cx::new();
+        let topcoat = view_card(&cx, view.clone(), shown, str::to_owned)
+            .single()
+            .await
+            .unwrap()
+            .render(&cx);
+        let mut dom = VirtualDom::new_with_props(Formatted, FormattedProps { view });
+        dom.rebuild_in_place();
+        let dioxus = dioxus_ssr::render(&dom);
+        [topcoat, dioxus]
+    }
+
+    #[tokio::test]
+    async fn both_renderers_format_each_column_and_keep_the_source_number() {
+        for (kind, markers) in [
+            ("table", &[">MON</td>", r#"data-value="1234.5""#][..]),
+            ("line", &["MON: 1234.5 EUR", r#"data-value="1234.5""#]),
+            ("bar", &["MON: 1234.5 EUR"]),
+            ("compare", &["MON</th>", "1234.5 EUR</td>"]),
+            (
+                "metric",
+                &[">8 EUR<", "vs MON · 1234.5 EUR", "≤ 9 EUR", "TUE"],
+            ),
+        ] {
+            for html in both(kind).await {
+                for marker in markers {
+                    assert!(html.contains(marker), "{kind}: {marker} missing in {html}");
+                }
+                assert!(!html.contains(">Mon<"), "{kind}: {html}");
+            }
+        }
     }
 }

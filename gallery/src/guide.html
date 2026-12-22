@@ -27,6 +27,7 @@
     <dt><a href="/#composition">Auto</a></dt><dd>Let the renderer choose figures, a table or a chart for the fields you name. The gallery registers <code>Orders("Daily orders") from "/daily"</code> as an Auto view over day and orders.</dd>
     <dt><a href="/#table">Table</a></dt><dd>Filter up to 50 visible rows. Select a header to sort ascending, descending or in the original order.</dd>
     <dt><a href="/#bar">Bar</a> · <a href="/#line">Line</a></dt><dd>Use a label and a number, in that order. Choose bars for categories or a line for a sequence.</dd>
+    <dt><a href="/#composition">Metric</a></dt><dd>Name a number, with a time label before it for a list ordered oldest first. Append <code>at_least 10</code> or <code>at_most 10</code> for a target.</dd>
     <dt><a href="/#compare">Compare</a></dt><dd>Start with the option name and add attributes. Compare two to four rows. Append <code>pick [0,2]</code> to select the first and third.</dd>
     <dt><a href="/#list">List</a></dt><dd>The host supplies grouped items, badges and permitted actions as JSON.</dd>
   </dl>
@@ -54,7 +55,7 @@ Form("Trip") {
   <h2>Teach a model</h2>
   <p>Use <a href="/prompt">the layout guide</a> in the tool description after data arrives.
   Pass selected view kinds to <code>prompt_for</code> for a shorter guide. Use <code>Decision::prompt()</code> or <code>Form::prompt()</code> for questions.
-  Always parse and validate the response. Return any line and column errors so the model can correct it.</p>
+  Always parse and validate the response. Return the error so the model can correct it. It gives the line and column, or the field at fault and the fields available.</p>
 </main>
 </body>
 </html>

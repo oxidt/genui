@@ -1,6 +1,7 @@
 //! Compact layout syntax. Strings and comparison indices use JSON escaping and types.
 use super::{Composition, MAX_NODES, Node, count_node};
-use crate::view::{MAX_COLUMNS, Show};
+use crate::metric::Goal;
+use crate::view::{MAX_COLUMNS, Misfit, Show};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use std::str::FromStr;
@@ -21,8 +22,10 @@ impl FromStr for Node<Show> {
     }
 }
 
-/// Diagnostics use constant messages. Layout text and source values are never copied.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+/// Messages are constant and source values are never copied. A binding error
+/// names the requested field and the fields the data offers, so a model can
+/// correct its layout. Log only `message` if field names are sensitive.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(tag = "stage", rename_all = "snake_case")]
 pub enum ValidationError {
     /// One-based coordinates in the compact input.
@@ -33,7 +36,32 @@ pub enum ValidationError {
     },
     Binding {
         message: &'static str,
+        /// The requested field or JSON pointer that does not fit.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
+        /// Up to 24 names or pointers that do fit.
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        available: Vec<String>,
     },
+}
+
+impl From<Misfit> for ValidationError {
+    fn from(error: Misfit) -> Self {
+        Self::Binding {
+            message: error.message,
+            name: error.name,
+            available: error.available,
+        }
+    }
+}
+
+/// A name as the layout syntax writes it.
+fn written(name: &str) -> String {
+    if name.is_empty() || name.starts_with('/') || !name.chars().all(word_char) {
+        Value::from(name).to_string()
+    } else {
+        name.to_owned()
+    }
 }
 
 impl std::fmt::Display for ValidationError {
@@ -44,7 +72,21 @@ impl std::fmt::Display for ValidationError {
                 column,
                 message,
             } => write!(f, "Line {line}, column {column}: {message}"),
-            Self::Binding { message } => f.write_str(message),
+            Self::Binding {
+                message,
+                name,
+                available,
+            } => {
+                f.write_str(message)?;
+                if let Some(name) = name {
+                    write!(f, ": {}", written(name))?;
+                }
+                if !available.is_empty() {
+                    let names: Vec<_> = available.iter().map(|n| written(n)).collect();
+                    write!(f, ". Available: {}", names.join(", "))?;
+                }
+                Ok(())
+            }
         }
     }
 }
@@ -80,6 +122,10 @@ mod registry;
 pub use interactive::VaultRequest;
 pub use registry::Registry;
 
+fn word_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || "_-/~".contains(c)
+}
+
 struct Parser<'a> {
     rest: &'a str,
     remaining: usize,
@@ -96,10 +142,7 @@ impl<'a> Parser<'a> {
     }
 
     fn word(&mut self) -> &'a str {
-        let end = self
-            .rest
-            .find(|c: char| !c.is_ascii_alphanumeric() && !"_-/~".contains(c))
-            .unwrap_or(self.rest.len());
+        let end = self.rest.find(|c| !word_char(c)).unwrap_or(self.rest.len());
         let (word, rest) = self.rest.split_at(end);
         self.rest = rest.trim_start();
         word
@@ -135,7 +178,9 @@ impl<'a> Parser<'a> {
             "Row" => Ok(Node::Row(self.children(depth, registry)?)),
             "Stack" => Ok(Node::Stack(self.children(depth, registry)?)),
             "Grid" => Ok(Node::Grid(self.children(depth, registry)?)),
-            name @ ("Auto" | "Table" | "Bar" | "Line" | "Figures" | "Compare") => self.view(name),
+            name @ ("Auto" | "Table" | "Bar" | "Line" | "Figures" | "Compare" | "Metric") => {
+                self.view(name)
+            }
             name => registry.expand(name, self),
         }
     }
@@ -211,11 +256,21 @@ impl<'a> Parser<'a> {
         } else {
             Vec::new()
         };
-        // A later fragment can still change which rows this view reads.
-        let can_extend = if name == "Compare" {
-            pick.is_empty()
+        const TARGET: &str = "Expected a number after the target";
+        let goal = if name != "Metric" {
+            None
+        } else if self.take("at_least") {
+            Some(Goal::AtLeast(self.json(TARGET)?))
+        } else if self.take("at_most") {
+            Some(Goal::AtMost(self.json(TARGET)?))
         } else {
-            !has_from
+            None
+        };
+        // A later fragment can still change what this view reads or its target.
+        let can_extend = match name {
+            "Compare" => pick.is_empty(),
+            "Metric" => true,
+            _ => !has_from,
         };
         if self.preview
             && can_extend
@@ -230,9 +285,13 @@ impl<'a> Parser<'a> {
             rows,
             columns,
             pick,
-            goal: None,
+            goal,
         }))
     }
+}
+
+fn explain(error: Misfit) -> String {
+    ValidationError::from(error).to_string()
 }
 
 /// A single compact layout arriving in UTF-8 fragments. Only `finish`
@@ -277,13 +336,14 @@ impl LiveLayout {
         if count <= self.shown {
             return Ok(None);
         }
-        let snapshot = layout.bind(&self.source)?;
+        let snapshot = layout.fit(&self.source).map_err(explain)?;
         self.shown = count;
         Ok(Some(snapshot))
     }
 
     /// Recheck the complete input with the strict parser, including trailing text.
     pub fn finish(self) -> Result<Composition, String> {
-        Ok(self.registry.parse(&self.text)?.bind(&self.source)?)
+        let layout = self.registry.parse(&self.text)?;
+        layout.fit(&self.source).map_err(explain)
     }
 }

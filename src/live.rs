@@ -62,7 +62,9 @@ impl LiveView {
         if !row.is_object() {
             return Err("A streamed row must be an object");
         }
-        self.view.rows.push(project_row(&self.show, row)?);
+        self.view
+            .rows
+            .push(project_row(&self.show, row).map_err(|(_, message)| message)?);
         Ok(())
     }
 

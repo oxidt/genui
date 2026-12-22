@@ -131,3 +131,31 @@ fn transport_carries_only_resolved_views() {
         Some(oxidt_genui::Card::Layout(layout))
     );
 }
+
+#[test]
+fn a_target_split_across_fragments_is_never_shown_early() {
+    let mut live = LiveLayout::new(source());
+    for delta in [
+        r#"Row { Metric("A", day, orders) from "/daily""#,
+        " at_least 1",
+        "00 ",
+    ] {
+        assert!(live.push(delta).unwrap().is_none(), "{delta}");
+    }
+    let shown = live.push("}").unwrap().unwrap();
+    assert!(json!(shown).to_string().contains(r#""at_least":100.0"#));
+    assert_eq!(live.finish().unwrap(), shown);
+}
+
+#[test]
+fn a_finished_stream_names_the_field_at_fault() {
+    let mut live = LiveLayout::new(source());
+    live.push(r#"Line("Orders", day, ordrs)"#).unwrap();
+    live.push(r#" from "/daily" "#).unwrap_err();
+    let mut live = LiveLayout::new(source());
+    live.push(r#"Table("Orders", dy)"#).unwrap();
+    assert_eq!(
+        live.finish().unwrap_err(),
+        "A column names a field the rows do not have: dy. Available: count, label, stats/count"
+    );
+}
